@@ -1,0 +1,76 @@
+<?xml version="1.0" ?>
+<container xmlns="http://symfony.com/schema/dic/services"
+           xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+           xsi:schemaLocation="http://symfony.com/schema/dic/services https://symfony.com/schema/dic/services/services-1.0.xsd">
+    <services>
+        <service id="ManateeBitcoinPayments\Service\ConfigService">
+            <argument type="service" id="Shopware\Core\System\SystemConfig\SystemConfigService"/>
+        </service>
+
+        <service id="ManateeBitcoinPayments\Service\Logger">
+            <argument type="service" id="logger"/>
+            <argument type="service" id="ManateeBitcoinPayments\Service\ConfigService"/>
+        </service>
+
+        <service id="ManateeBitcoinPayments\Service\ApiClient">
+            <argument type="service" id="ManateeBitcoinPayments\Service\ConfigService"/>
+            <argument type="service" id="ManateeBitcoinPayments\Service\Logger"/>
+            <argument type="service" id="http_client"/>
+        </service>
+
+        <service id="ManateeBitcoinPayments\Service\PaymentIntentPersister">
+            <argument type="service" id="order_transaction.repository"/>
+        </service>
+
+        <service id="ManateeBitcoinPayments\Service\PaymentStateService">
+            <argument type="service" id="state_machine.registry"/>
+            <argument type="service" id="order_transaction.repository"/>
+            <argument type="service" id="ManateeBitcoinPayments\Service\ConfigService"/>
+            <argument type="service" id="ManateeBitcoinPayments\Service\Logger"/>
+        </service>
+
+        <service id="ManateeBitcoinPayments\Service\WebhookValidator">
+            <argument type="service" id="ManateeBitcoinPayments\Service\Logger"/>
+        </service>
+
+        <service id="ManateeBitcoinPayments\Installer\PaymentMethodInstaller" public="true">
+            <argument type="service" id="payment_method.repository"/>
+        </service>
+
+        <service id="ManateeBitcoinPayments\Payment\ManateeAsyncPaymentHandler">
+            <tag name="shopware.payment.method.async"/>
+            <argument type="service" id="ManateeBitcoinPayments\Service\ConfigService"/>
+            <argument type="service" id="ManateeBitcoinPayments\Service\ApiClient"/>
+            <argument type="service" id="ManateeBitcoinPayments\Service\PaymentIntentPersister"/>
+            <argument type="service" id="ManateeBitcoinPayments\Service\PaymentStateService"/>
+            <argument type="service" id="router"/>
+            <argument type="service" id="ManateeBitcoinPayments\Service\Logger"/>
+        </service>
+
+        <service id="ManateeBitcoinPayments\Controller\PaymentController" public="true">
+            <tag name="controller.service_arguments"/>
+            <argument type="service" id="ManateeBitcoinPayments\Service\ApiClient"/>
+            <argument type="service" id="ManateeBitcoinPayments\Service\PaymentIntentPersister"/>
+            <argument type="service" id="ManateeBitcoinPayments\Service\PaymentStateService"/>
+            <argument type="service" id="router"/>
+            <call method="setContainer">
+                <argument type="service" id="service_container"/>
+            </call>
+        </service>
+
+        <service id="ManateeBitcoinPayments\Controller\WebhookController" public="true">
+            <tag name="controller.service_arguments"/>
+            <argument type="service" id="ManateeBitcoinPayments\Service\ConfigService"/>
+            <argument type="service" id="ManateeBitcoinPayments\Service\WebhookValidator"/>
+            <argument type="service" id="ManateeBitcoinPayments\Service\PaymentIntentPersister"/>
+            <argument type="service" id="ManateeBitcoinPayments\Service\PaymentStateService"/>
+            <argument type="service" id="order_transaction.repository"/>
+            <argument type="service" id="cache.app"/>
+            <argument type="service" id="ManateeBitcoinPayments\Service\Logger"/>
+        </service>
+
+        <service id="ManateeBitcoinPayments\Subscriber\PaymentMethodSubscriber">
+            <tag name="kernel.event_subscriber"/>
+        </service>
+    </services>
+</container>

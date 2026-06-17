@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<routes xmlns="http://symfony.com/schema/routing"
+        xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+        xsi:schemaLocation="http://symfony.com/schema/routing https://symfony.com/schema/routing/routing-1.0.xsd">
+    <route id="frontend.manatee.payment.webhook" path="/manatee/payment/webhook" methods="POST">
+        <default key="_controller">ManateeBitcoinPayments\Controller\WebhookController::webhook</default>
+        <default key="_routeScope">["storefront"]</default>
+        <default key="_csrf_protected">false</default>
+    </route>
+
+    <route id="frontend.manatee.payment.return" path="/manatee/payment/return" methods="GET">
+        <default key="_controller">ManateeBitcoinPayments\Controller\PaymentController::returnPage</default>
+        <default key="_routeScope">["storefront"]</default>
+    </route>
+
+    <route id="frontend.manatee.payment.cancel" path="/manatee/payment/cancel" methods="GET">
+        <default key="_controller">ManateeBitcoinPayments\Controller\PaymentController::cancel</default>
+        <default key="_routeScope">["storefront"]</default>
+    </route>
+</routes>

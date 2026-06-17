@@ -1,0 +1,33 @@
+{
+  "manatee": {
+    "payment": {
+      "name": "Bitcoin",
+      "description": "Mit Bitcoin über Manatee bezahlen.",
+      "genericError": "Die Bitcoin-Zahlung konnte nicht gestartet werden.",
+      "manualReview": "Bitcoin-Zahlung nach Stornierung oder Fehlschlag bestätigt. Manuelle Prüfung erforderlich."
+    },
+    "return": {
+      "title": "Bitcoin-Zahlung",
+      "pending": "Wir warten noch auf deine Bitcoin-Zahlung.",
+      "detected": "Deine Bitcoin-Zahlung wurde erkannt und wartet auf Bestätigungen.",
+      "confirmed": "Deine Bitcoin-Zahlung wurde bestätigt.",
+      "expired": "Die Zahlungsfrist ist abgelaufen.",
+      "failed": "Die Zahlung ist fehlgeschlagen.",
+      "amount": "Betrag",
+      "address": "Bitcoin-Adresse",
+      "expiresAt": "Läuft ab am",
+      "orderOverview": "Zur Bestellübersicht"
+    },
+    "config": {
+      "enabled": "Aktiviert",
+      "apiBaseUrl": "API Base URL",
+      "apiKey": "API Key",
+      "webhookSecret": "Webhook Secret",
+      "satsPerCurrencyUnit": "Sats pro Währungseinheit",
+      "confirmationsRequired": "Erforderliche Bestätigungen",
+      "paymentExpiryMinutes": "Zahlungsfrist in Minuten",
+      "debugLogging": "Debug-Logging",
+      "testMode": "Testmodus"
+    }
+  }
+}

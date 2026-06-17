@@ -1,0 +1,117 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<config xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+        xsi:noNamespaceSchemaLocation="https://raw.githubusercontent.com/shopware/platform/trunk/src/Core/System/SystemConfig/Schema/config.xsd">
+    <card>
+        <title>Manatee Bitcoin Payments</title>
+        <title lang="de-DE">Manatee Bitcoin Payments</title>
+
+        <input-field type="bool">
+            <name>enabled</name>
+            <label>Enabled</label>
+            <label lang="de-DE">Aktiviert</label>
+            <defaultValue>true</defaultValue>
+        </input-field>
+
+        <input-field type="text">
+            <name>apiBaseUrl</name>
+            <label>API Base URL</label>
+            <label lang="de-DE">API Base URL</label>
+            <defaultValue>https://api.example.com</defaultValue>
+        </input-field>
+
+        <input-field type="password">
+            <name>apiKey</name>
+            <label>API Key</label>
+            <label lang="de-DE">API Key</label>
+        </input-field>
+
+        <input-field type="password">
+            <name>webhookSecret</name>
+            <label>Webhook Secret</label>
+            <label lang="de-DE">Webhook Secret</label>
+            <helpText>Required for /manatee/payment/webhook.</helpText>
+            <helpText lang="de-DE">Erforderlich für /manatee/payment/webhook.</helpText>
+        </input-field>
+
+        <input-field type="int">
+            <name>confirmationsRequired</name>
+            <label>Confirmations Required</label>
+            <label lang="de-DE">Erforderliche Bestätigungen</label>
+            <defaultValue>2</defaultValue>
+        </input-field>
+
+        <input-field type="int">
+            <name>satsPerCurrencyUnit</name>
+            <label>Sats per Currency Unit</label>
+            <label lang="de-DE">Sats pro Währungseinheit</label>
+            <helpText>Used to convert the Shopware order total into amount_sats because the Manatee API expects satoshis.</helpText>
+            <helpText lang="de-DE">Wird verwendet, um den Shopware-Bestellbetrag in amount_sats umzurechnen, weil die Manatee API Satoshis erwartet.</helpText>
+            <defaultValue>0</defaultValue>
+        </input-field>
+
+        <input-field type="int">
+            <name>paymentExpiryMinutes</name>
+            <label>Payment Expiry Minutes</label>
+            <label lang="de-DE">Zahlungsfrist in Minuten</label>
+            <defaultValue>30</defaultValue>
+        </input-field>
+
+        <input-field type="bool">
+            <name>debugLogging</name>
+            <label>Debug Logging</label>
+            <label lang="de-DE">Debug-Logging</label>
+            <defaultValue>false</defaultValue>
+        </input-field>
+
+        <input-field type="bool">
+            <name>testMode</name>
+            <label>Test Mode</label>
+            <label lang="de-DE">Testmodus</label>
+            <defaultValue>true</defaultValue>
+        </input-field>
+
+        <input-field type="single-select">
+            <name>detectedTransactionState</name>
+            <label>Detected Transaction State</label>
+            <label lang="de-DE">Transaktionsstatus bei erkannter Zahlung</label>
+            <defaultValue>in_progress</defaultValue>
+            <options>
+                <option><id>in_progress</id><name>In progress</name></option>
+                <option><id>open</id><name>Open</name></option>
+            </options>
+        </input-field>
+
+        <input-field type="single-select">
+            <name>confirmedTransactionState</name>
+            <label>Confirmed Transaction State</label>
+            <label lang="de-DE">Transaktionsstatus bei bestätigter Zahlung</label>
+            <defaultValue>paid</defaultValue>
+            <options>
+                <option><id>paid</id><name>Paid</name></option>
+                <option><id>in_progress</id><name>In progress</name></option>
+            </options>
+        </input-field>
+
+        <input-field type="single-select">
+            <name>expiredTransactionState</name>
+            <label>Expired Transaction State</label>
+            <label lang="de-DE">Transaktionsstatus bei abgelaufener Zahlung</label>
+            <defaultValue>cancelled</defaultValue>
+            <options>
+                <option><id>cancelled</id><name>Cancelled</name></option>
+                <option><id>failed</id><name>Failed</name></option>
+            </options>
+        </input-field>
+
+        <input-field type="single-select">
+            <name>failedTransactionState</name>
+            <label>Failed Transaction State</label>
+            <label lang="de-DE">Transaktionsstatus bei fehlgeschlagener Zahlung</label>
+            <defaultValue>failed</defaultValue>
+            <options>
+                <option><id>failed</id><name>Failed</name></option>
+                <option><id>cancelled</id><name>Cancelled</name></option>
+            </options>
+        </input-field>
+    </card>
+</config>

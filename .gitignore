@@ -1,0 +1,5 @@
+manatee-bitcoin-payments/vendor/
+manatee-bitcoin-payments/.phpunit.cache/
+
+.DS_Store
+*.log

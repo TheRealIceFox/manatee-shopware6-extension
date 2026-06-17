@@ -1,0 +1,36 @@
+{% sw_extends '@Storefront/storefront/base.html.twig' %}
+
+{% block base_content %}
+    <div class="container manatee-payment-return">
+        <h1>{{ 'manatee.return.title'|trans|sw_sanitize }}</h1>
+
+        {% if manateeStatus == 'detected' %}
+            <p>{{ 'manatee.return.detected'|trans|sw_sanitize }}</p>
+        {% elseif manateeStatus == 'confirmed' %}
+            <p>{{ 'manatee.return.confirmed'|trans|sw_sanitize }}</p>
+        {% elseif manateeStatus == 'expired' %}
+            <p>{{ 'manatee.return.expired'|trans|sw_sanitize }}</p>
+        {% elseif manateeStatus == 'failed' or manateeStatus == 'cancelled' %}
+            <p>{{ 'manatee.return.failed'|trans|sw_sanitize }}</p>
+        {% else %}
+            <p>{{ 'manatee.return.pending'|trans|sw_sanitize }}</p>
+        {% endif %}
+
+        {% if manateeAddress and manateeAmountSats %}
+            <dl>
+                <dt>{{ 'manatee.return.amount'|trans|sw_sanitize }}</dt>
+                <dd>{{ manateeAmountSats|sw_sanitize }} sats</dd>
+                <dt>{{ 'manatee.return.address'|trans|sw_sanitize }}</dt>
+                <dd><code>{{ manateeAddress|sw_sanitize }}</code></dd>
+                {% if manateeExpiresAt %}
+                    <dt>{{ 'manatee.return.expiresAt'|trans|sw_sanitize }}</dt>
+                    <dd>{{ manateeExpiresAt|sw_sanitize }}</dd>
+                {% endif %}
+            </dl>
+        {% endif %}
+
+        <a class="btn btn-primary" href="{{ orderOverviewUrl }}">
+            {{ 'manatee.return.orderOverview'|trans|sw_sanitize }}
+        </a>
+    </div>
+{% endblock %}
