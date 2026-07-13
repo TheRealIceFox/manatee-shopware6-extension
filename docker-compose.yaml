@@ -1,0 +1,23 @@
+services:
+  shopware:
+    image: dockware/dev:6.6.10.5
+    container_name: manatee-shopware6
+    ports:
+      - "8283:80"
+      - "2223:22"
+      - "8889:8888"
+      - "9999:9999"
+    volumes:
+      - ./manatee-bitcoin-payments:/var/www/html/custom/plugins/manatee-bitcoin-payments
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    environment:
+      XDEBUG_ENABLED: "0"
+      PHP_VERSION: "8.3"
+    networks:
+      - manatee-shopware
+
+networks:
+  manatee-shopware:
+    name: manatee-shopware6
+ 

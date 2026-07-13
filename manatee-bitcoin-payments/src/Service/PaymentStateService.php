@@ -23,7 +23,7 @@ class PaymentStateService
 
     public function markInProgress(string $transactionId, Context $context): void
     {
-        $this->transition($transactionId, StateMachineTransitionActions::ACTION_PROCESS, $context);
+        $this->transition($transactionId, StateMachineTransitionActions::ACTION_DO_PAY, $context);
     }
 
     public function markPaid(string $transactionId, Context $context): void
@@ -63,12 +63,14 @@ class PaymentStateService
     public function applyManateeStatus(string $transactionId, string $manateeStatus, Context $context, ?string $salesChannelId = null): void
     {
         if ($this->hasState($transactionId, [OrderTransactionStates::STATE_PAID], $context)) {
-            if (in_array($manateeStatus, ['confirmed', 'expired', 'failed', 'cancelled'], true)) {
+            if (in_array($manateeStatus, ['confirmed', 'paid', 'expired', 'failed', 'cancelled'], true)) {
                 return;
             }
         }
 
-        if ($this->hasState($transactionId, [OrderTransactionStates::STATE_CANCELLED, OrderTransactionStates::STATE_FAILED], $context) && $manateeStatus === 'confirmed') {
+        if ($this->hasState($transactionId, [OrderTransactionStates::STATE_CANCELLED, OrderTransactionStates::STATE_FAILED], $context)
+            && in_array($manateeStatus, ['confirmed', 'paid'], true)
+        ) {
             $this->logger->warning('Payment confirmed after transaction was cancelled or failed. Manual review required.', [
                 'transaction_id' => $transactionId,
             ]);
@@ -76,8 +78,8 @@ class PaymentStateService
         }
 
         $targetState = match ($manateeStatus) {
-            'detected' => $this->configService->getDetectedTransactionState($salesChannelId),
-            'confirmed' => $this->configService->getConfirmedTransactionState($salesChannelId),
+            'detected', 'seen_in_mempool', 'confirming' => $this->configService->getDetectedTransactionState($salesChannelId),
+            'confirmed', 'paid' => $this->configService->getConfirmedTransactionState($salesChannelId),
             'expired', 'cancelled' => $this->configService->getExpiredTransactionState($salesChannelId),
             'failed' => $this->configService->getFailedTransactionState($salesChannelId),
             default => null,

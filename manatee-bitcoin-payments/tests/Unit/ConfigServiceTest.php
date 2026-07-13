@@ -23,7 +23,7 @@ class ConfigServiceTest extends TestCase
             'ManateeBitcoinPayments.config.apiBaseUrl' => 'javascript:alert(1)',
         ]));
 
-        self::assertSame('https://api.example.com', $service->getApiBaseUrl());
+        self::assertSame('https://api.manatee-api.io', $service->getApiBaseUrl());
     }
 
     public function testNumericConfigValuesAreClamped(): void
@@ -31,12 +31,23 @@ class ConfigServiceTest extends TestCase
         $service = new ConfigService($this->systemConfig([
             'ManateeBitcoinPayments.config.confirmationsRequired' => 99,
             'ManateeBitcoinPayments.config.paymentExpiryMinutes' => 1,
-            'ManateeBitcoinPayments.config.satsPerCurrencyUnit' => -100,
         ]));
 
         self::assertSame(6, $service->getConfirmationsRequired());
         self::assertSame(5, $service->getPaymentExpiryMinutes());
-        self::assertSame(0, $service->getSatsPerCurrencyUnit());
+    }
+
+    public function testEnvironmentModeFallsBackToLegacyTestMode(): void
+    {
+        $testService = new ConfigService($this->systemConfig([
+            'ManateeBitcoinPayments.config.testMode' => true,
+        ]));
+        $liveService = new ConfigService($this->systemConfig([
+            'ManateeBitcoinPayments.config.testMode' => false,
+        ]));
+
+        self::assertSame('test', $testService->getEnvironmentMode());
+        self::assertSame('live', $liveService->getEnvironmentMode());
     }
 
     public function testInvalidStateFallsBackToDefault(): void

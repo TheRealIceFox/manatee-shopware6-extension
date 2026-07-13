@@ -12,24 +12,70 @@ class PaymentIntentPersister
     public const FIELD_INTENT_ID = 'manatee_payment_intent_id';
     public const FIELD_BITCOIN_ADDRESS = 'manatee_bitcoin_address';
     public const FIELD_AMOUNT_SATS = 'manatee_amount_sats';
+    public const FIELD_FIAT_AMOUNT = 'manatee_fiat_amount';
+    public const FIELD_CURRENCY = 'manatee_currency';
+    public const FIELD_EXCHANGE_RATE = 'manatee_exchange_rate';
+    public const FIELD_RATE_TIMESTAMP = 'manatee_rate_timestamp';
+    public const FIELD_PRICING_SOURCE = 'manatee_pricing_source';
+    public const FIELD_ENVIRONMENT_MODE = 'manatee_environment_mode';
     public const FIELD_STATUS = 'manatee_payment_status';
     public const FIELD_EXPIRES_AT = 'manatee_expires_at';
     public const FIELD_TXID = 'manatee_txid';
     public const FIELD_CONFIRMATIONS = 'manatee_confirmations';
     public const FIELD_LAST_EVENT_ID = 'manatee_last_event_id';
+    public const FIELD_MANUAL_REVIEW = 'manatee_manual_review';
+    public const FIELD_MANUAL_REVIEW_REASON = 'manatee_manual_review_reason';
 
     public function __construct(private readonly EntityRepository $orderTransactionRepository)
     {
     }
 
-    public function persistIntent(string $transactionId, array $intent, Context $context): void
+    public function persistIntent(string $transactionId, array $intent, Context $context, array $extra = []): void
     {
         $fields = $this->getCustomFields($transactionId, $context);
         $fields[self::FIELD_INTENT_ID] = isset($intent['id']) ? (string) $intent['id'] : null;
         $fields[self::FIELD_BITCOIN_ADDRESS] = isset($intent['address']) ? (string) $intent['address'] : ($intent['bitcoin_address'] ?? null);
         $fields[self::FIELD_AMOUNT_SATS] = isset($intent['amount_sats']) ? (int) $intent['amount_sats'] : null;
+        $fields[self::FIELD_FIAT_AMOUNT] = isset($intent['fiat_amount']) ? (string) $intent['fiat_amount'] : null;
+        $fields[self::FIELD_CURRENCY] = isset($intent['fiat_currency']) ? (string) $intent['fiat_currency'] : null;
+        $fields[self::FIELD_EXCHANGE_RATE] = isset($intent['exchange_rate']) ? (string) $intent['exchange_rate'] : null;
+        $fields[self::FIELD_RATE_TIMESTAMP] = isset($intent['exchange_rate_timestamp']) ? (string) $intent['exchange_rate_timestamp'] : null;
+        $fields[self::FIELD_PRICING_SOURCE] = isset($intent['pricing_source']) ? (string) $intent['pricing_source'] : null;
+        $fields[self::FIELD_ENVIRONMENT_MODE] = isset($extra['environment_mode']) ? (string) $extra['environment_mode'] : null;
         $fields[self::FIELD_STATUS] = isset($intent['status']) ? (string) $intent['status'] : 'pending';
         $fields[self::FIELD_EXPIRES_AT] = isset($intent['expires_at']) ? (string) $intent['expires_at'] : null;
+
+        $this->saveCustomFields($transactionId, $fields, $context);
+    }
+
+    public function updateFromIntent(string $transactionId, array $intent, Context $context): void
+    {
+        $fields = $this->getCustomFields($transactionId, $context);
+
+        if (isset($intent['status'])) {
+            $fields[self::FIELD_STATUS] = (string) $intent['status'];
+        }
+
+        if (isset($intent['txid']) && (string) $intent['txid'] !== '') {
+            $fields[self::FIELD_TXID] = (string) $intent['txid'];
+        }
+
+        if (isset($intent['confirmations'])) {
+            $fields[self::FIELD_CONFIRMATIONS] = max(0, (int) $intent['confirmations']);
+        }
+
+        foreach ([
+            self::FIELD_FIAT_AMOUNT => 'fiat_amount',
+            self::FIELD_CURRENCY => 'fiat_currency',
+            self::FIELD_EXCHANGE_RATE => 'exchange_rate',
+            self::FIELD_RATE_TIMESTAMP => 'exchange_rate_timestamp',
+            self::FIELD_PRICING_SOURCE => 'pricing_source',
+            self::FIELD_EXPIRES_AT => 'expires_at',
+        ] as $field => $source) {
+            if (isset($intent[$source])) {
+                $fields[$field] = (string) $intent[$source];
+            }
+        }
 
         $this->saveCustomFields($transactionId, $fields, $context);
     }
@@ -50,6 +96,15 @@ class PaymentIntentPersister
         if ($eventId !== null && $eventId !== '') {
             $fields[self::FIELD_LAST_EVENT_ID] = $eventId;
         }
+
+        $this->saveCustomFields($transactionId, $fields, $context);
+    }
+
+    public function markManualReview(string $transactionId, string $reason, Context $context): void
+    {
+        $fields = $this->getCustomFields($transactionId, $context);
+        $fields[self::FIELD_MANUAL_REVIEW] = true;
+        $fields[self::FIELD_MANUAL_REVIEW_REASON] = $reason;
 
         $this->saveCustomFields($transactionId, $fields, $context);
     }

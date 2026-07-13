@@ -16,7 +16,7 @@
             <name>apiBaseUrl</name>
             <label>API Base URL</label>
             <label lang="de-DE">API Base URL</label>
-            <defaultValue>https://api.example.com</defaultValue>
+            <defaultValue>https://api.manatee-api.io</defaultValue>
         </input-field>
 
         <input-field type="password">
@@ -37,16 +37,7 @@
             <name>confirmationsRequired</name>
             <label>Confirmations Required</label>
             <label lang="de-DE">Erforderliche Bestätigungen</label>
-            <defaultValue>2</defaultValue>
-        </input-field>
-
-        <input-field type="int">
-            <name>satsPerCurrencyUnit</name>
-            <label>Sats per Currency Unit</label>
-            <label lang="de-DE">Sats pro Währungseinheit</label>
-            <helpText>Used to convert the Shopware order total into amount_sats because the Manatee API expects satoshis.</helpText>
-            <helpText lang="de-DE">Wird verwendet, um den Shopware-Bestellbetrag in amount_sats umzurechnen, weil die Manatee API Satoshis erwartet.</helpText>
-            <defaultValue>0</defaultValue>
+            <defaultValue>3</defaultValue>
         </input-field>
 
         <input-field type="int">
@@ -63,11 +54,15 @@
             <defaultValue>false</defaultValue>
         </input-field>
 
-        <input-field type="bool">
-            <name>testMode</name>
-            <label>Test Mode</label>
-            <label lang="de-DE">Testmodus</label>
-            <defaultValue>true</defaultValue>
+        <input-field type="single-select">
+            <name>environmentMode</name>
+            <label>Environment Mode</label>
+            <label lang="de-DE">Umgebungsmodus</label>
+            <defaultValue>test</defaultValue>
+            <options>
+                <option><id>test</id><name>Test</name></option>
+                <option><id>live</id><name>Live</name></option>
+            </options>
         </input-field>
 
         <input-field type="single-select">

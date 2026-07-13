@@ -50,7 +50,9 @@ class ManateeBitcoinPayments extends Plugin
 
     private function getInstaller(): PaymentMethodInstaller
     {
-        return $this->container->get(PaymentMethodInstaller::class);
+        return new PaymentMethodInstaller(
+            $this->container->get('payment_method.repository'),
+            $this->container->get('custom_field_set.repository')
+        );
     }
 }
-

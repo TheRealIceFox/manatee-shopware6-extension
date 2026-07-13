@@ -32,11 +32,11 @@ class ConfigService
 
     public function getApiBaseUrl(?string $salesChannelId = null): string
     {
-        $url = rtrim($this->getString('apiBaseUrl', 'https://api.example.com', $salesChannelId), '/');
+        $url = rtrim($this->getString('apiBaseUrl', 'https://api.manatee-api.io', $salesChannelId), '/');
         $parts = parse_url($url);
 
         if (!is_array($parts) || empty($parts['scheme']) || empty($parts['host']) || !in_array($parts['scheme'], ['http', 'https'], true)) {
-            return 'https://api.example.com';
+            return 'https://api.manatee-api.io';
         }
 
         return $url;
@@ -54,7 +54,7 @@ class ConfigService
 
     public function getConfirmationsRequired(?string $salesChannelId = null): int
     {
-        return min(6, max(1, $this->getInt('confirmationsRequired', 2, $salesChannelId)));
+        return min(6, max(1, $this->getInt('confirmationsRequired', 3, $salesChannelId)));
     }
 
     public function getPaymentExpiryMinutes(?string $salesChannelId = null): int
@@ -62,19 +62,24 @@ class ConfigService
         return min(1440, max(5, $this->getInt('paymentExpiryMinutes', 30, $salesChannelId)));
     }
 
-    public function getSatsPerCurrencyUnit(?string $salesChannelId = null): int
-    {
-        return max(0, $this->getInt('satsPerCurrencyUnit', 0, $salesChannelId));
-    }
-
     public function isDebugLoggingEnabled(?string $salesChannelId = null): bool
     {
         return $this->getBool('debugLogging', false, $salesChannelId);
     }
 
+    public function getEnvironmentMode(?string $salesChannelId = null): string
+    {
+        $value = $this->getString('environmentMode', '', $salesChannelId);
+        if (in_array($value, ['test', 'live'], true)) {
+            return $value;
+        }
+
+        return $this->isLegacyTestMode($salesChannelId) ? 'test' : 'live';
+    }
+
     public function isTestMode(?string $salesChannelId = null): bool
     {
-        return $this->getBool('testMode', true, $salesChannelId);
+        return $this->getEnvironmentMode($salesChannelId) === 'test';
     }
 
     public function getDetectedTransactionState(?string $salesChannelId = null): string
@@ -125,6 +130,11 @@ class ConfigService
         }
 
         return $default;
+    }
+
+    private function isLegacyTestMode(?string $salesChannelId): bool
+    {
+        return $this->getBool('testMode', true, $salesChannelId);
     }
 
     private function getState(string $key, string $default, ?string $salesChannelId): string

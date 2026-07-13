@@ -28,14 +28,16 @@ class ApiClientTest extends TestCase
         });
 
         $client = new ApiClient($this->configService(), $this->createMock(Logger::class), $httpClient);
-        $result = $client->createPaymentIntent(['amount_sats' => 10000], 'idem-42');
+        $result = $client->createPaymentIntent(['fiat_amount' => '49.00', 'fiat_currency' => 'EUR'], 'idem-42');
 
         self::assertSame('pay_123', $result['id']);
         self::assertSame('POST', $requests[0]['method']);
         self::assertSame('https://api.example.test/v1/btc/payments', $requests[0]['url']);
         self::assertSame('Authorization: Bearer api-secret', $requests[0]['options']['normalized_headers']['authorization'][0]);
         self::assertSame('Idempotency-Key: idem-42', $requests[0]['options']['normalized_headers']['idempotency-key'][0]);
-        self::assertSame(10000, json_decode($requests[0]['options']['body'], true, 512, JSON_THROW_ON_ERROR)['amount_sats']);
+        $payload = json_decode($requests[0]['options']['body'], true, 512, JSON_THROW_ON_ERROR);
+        self::assertSame('49.00', $payload['fiat_amount']);
+        self::assertSame('EUR', $payload['fiat_currency']);
     }
 
     public function testGetPaymentUsesCurrentBtcPaymentsEndpoint(): void

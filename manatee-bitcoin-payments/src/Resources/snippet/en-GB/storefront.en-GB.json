@@ -13,9 +13,25 @@
       "confirmed": "Your Bitcoin payment was confirmed.",
       "expired": "The payment window has expired.",
       "failed": "The payment failed.",
+      "cancelled": "This order was cancelled. Please contact the shop if you already sent a payment.",
+      "detailsTitle": "Payment details",
       "amount": "Amount",
+      "fiatAmount": "Order total",
       "address": "Bitcoin address",
+      "qrAlt": "Bitcoin payment QR code",
+      "paymentId": "Payment ID",
+      "txid": "Transaction ID",
+      "confirmations": "Confirmations",
       "expiresAt": "Expires at",
+      "orderDetails": "Order details",
+      "orderNumber": "Order number",
+      "orderTotal": "Order total",
+      "shippingMethod": "Shipping method",
+      "product": "Product",
+      "quantity": "Quantity",
+      "total": "Total",
+      "billingAddress": "Billing address",
+      "shippingAddress": "Shipping address",
       "orderOverview": "Go to order overview"
     },
     "config": {
@@ -23,11 +39,10 @@
       "apiBaseUrl": "API Base URL",
       "apiKey": "API Key",
       "webhookSecret": "Webhook Secret",
-      "satsPerCurrencyUnit": "Sats per Currency Unit",
       "confirmationsRequired": "Confirmations Required",
       "paymentExpiryMinutes": "Payment Expiry Minutes",
       "debugLogging": "Debug Logging",
-      "testMode": "Test Mode"
+      "environmentMode": "Environment Mode"
     }
   }
 }

@@ -35,7 +35,7 @@ Checkout flow:
 6. `finalize()` remains defensive for Shopware async return handling.
 7. Webhooks are the authoritative asynchronous update path.
 
-Because the Manatee API expects `amount_sats`, configure `Sats per Currency Unit`. For example, if the store currency is EUR and the current quote is 1 EUR = 1700 sats, set this value to `1700`.
+The plugin sends the Shopware order total as `fiat_amount` and `fiat_currency`, matching the WooCommerce integration. Fiat-to-satoshi conversion happens server-side in the Manatee API, so merchants do not configure exchange rates inside Shopware.
 
 ## Installation In Shopware
 
@@ -62,11 +62,10 @@ Configure the plugin in Shopware Admin:
 * API Base URL
 * API Key
 * Webhook Secret
-* Sats per Currency Unit
 * Confirmations Required
 * Payment Expiry Minutes
 * Debug Logging
-* Test Mode
+* Environment Mode
 * Transaction states for detected, confirmed, expired, and failed payments
 
 Webhook URL:
@@ -87,11 +86,14 @@ POST /manatee/payment/webhook
 
 Required headers:
 
-* `X-Event-ID`
-* `X-Event-Type`
-* `X-Signature: sha256=<hex hmac>`
+* `X-Manatee-Event-Id`
+* `X-Manatee-Event-Type`
+* `X-Manatee-Timestamp`
+* `X-Manatee-Signature: sha256=<hex hmac>`
 
-The HMAC SHA256 signature is verified over the exact raw request body with the configured webhook secret. Empty webhook secrets are never accepted.
+The HMAC SHA256 signature is verified over `X-Manatee-Timestamp + "." + raw request body` with the configured webhook secret. Requests outside a five-minute timestamp window are rejected. Empty webhook secrets are never accepted.
+
+The plugin still accepts the legacy `X-Event-ID`, `X-Event-Type`, and `X-Signature` headers as a compatibility fallback.
 
 Webhook behavior:
 
@@ -128,6 +130,38 @@ Start the local Shopware environment from the repository root:
 docker compose up -d
 ```
 
+The test shop is available at:
+
+```text
+http://localhost:8283
+```
+
+Default Dockware admin credentials are:
+
+```text
+admin / shopware
+```
+
+Install and activate the plugin inside the container:
+
+```sh
+docker compose exec shopware bash -lc "bin/console plugin:refresh && bin/console plugin:install --activate ManateeBitcoinPayments && bin/console cache:clear"
+```
+
+When the Manatee API runs on the host with port `8080` published, use this API base URL inside Shopware:
+
+```text
+http://host.docker.internal:8080
+```
+
+Webhook URL for local end-to-end testing:
+
+```text
+http://host.docker.internal:8283/manatee/payment/webhook
+```
+
+The Compose file maps `host.docker.internal` to the Docker host through `host-gateway`, so the Shopware container can reach host-run Manatee services and Manatee can call back into the Shopware test shop through the published port.
+
 If you run Composer directly on the host, install the PHP extensions required by Shopware first. For Ubuntu with PHP 8.3 CLI:
 
 ```sh
@@ -161,7 +195,7 @@ cd /path/to/shopware
 vendor/bin/phpunit -c custom/plugins/manatee-bitcoin-payments/phpunit.xml.dist
 ```
 
-The PHPUnit suite covers the current `/v1/btc/payments` API contract, sales-channel-aware config normalization, recursive log redaction, raw-body webhook signature validation, unknown event handling, and conservative transaction state transitions.
+The PHPUnit suite covers the current `/v1/btc/payments` API contract, sales-channel-aware config normalization, recursive log redaction, timestamped webhook signature validation, unknown event handling, and conservative transaction state transitions.
 
 ## CI
 
@@ -192,5 +226,5 @@ Do not include development-only artifacts such as:
 * Add refunds.
 * Add partial and overpayment handling.
 * Improve multi-Sales-Channel specific configuration discovery for webhooks.
-* Add Admin UI for payment details.
+* Add richer Admin UI for payment details.
 * Add full Shopware kernel integration tests.

@@ -8,8 +8,8 @@ use ManateeBitcoinPayments\Service\Logger;
 use ManateeBitcoinPayments\Service\PaymentIntentPersister;
 use ManateeBitcoinPayments\Service\PaymentStateService;
 use RuntimeException;
-use Shopware\Core\Checkout\Payment\Cart\PaymentHandler\AsyncPaymentHandlerInterface;
-use Shopware\Core\Checkout\Payment\Cart\PaymentHandler\AsyncPaymentTransactionStruct;
+use Shopware\Core\Checkout\Payment\Cart\AsyncPaymentTransactionStruct;
+use Shopware\Core\Checkout\Payment\Cart\PaymentHandler\AsynchronousPaymentHandlerInterface;
 use Shopware\Core\Framework\Validation\DataBag\RequestDataBag;
 use Shopware\Core\System\SalesChannel\SalesChannelContext;
 use Symfony\Component\HttpFoundation\RedirectResponse;
@@ -18,7 +18,7 @@ use Symfony\Component\Routing\Generator\UrlGeneratorInterface;
 use Symfony\Component\Routing\RouterInterface;
 use Throwable;
 
-class ManateeAsyncPaymentHandler implements AsyncPaymentHandlerInterface
+class ManateeAsyncPaymentHandler implements AsynchronousPaymentHandlerInterface
 {
     public function __construct(
         private readonly ConfigService $configService,
@@ -60,7 +60,9 @@ class ManateeAsyncPaymentHandler implements AsyncPaymentHandlerInterface
                 $salesChannelId
             );
 
-            $this->persister->persistIntent($transactionId, $intent, $salesChannelContext->getContext());
+            $this->persister->persistIntent($transactionId, $intent, $salesChannelContext->getContext(), [
+                'environment_mode' => $this->configService->getEnvironmentMode($salesChannelId),
+            ]);
             $this->paymentStateService->markInProgress($transactionId, $salesChannelContext->getContext());
 
             return new RedirectResponse($this->buildReturnPageUrl($transactionId));
@@ -97,15 +99,18 @@ class ManateeAsyncPaymentHandler implements AsyncPaymentHandlerInterface
 
     private function buildPayload(AsyncPaymentTransactionStruct $transaction, SalesChannelContext $salesChannelContext): array
     {
-		$orderTransaction = $transaction->getOrderTransaction();
-		$order = $transaction->getOrder();
-		$amountSats = $this->calculateAmountSats($orderTransaction->getAmount()->getTotalPrice(), $salesChannelContext->getSalesChannelId());
-        if ($amountSats <= 0) {
-            throw new RuntimeException('Sats per currency unit is not configured.');
+        $orderTransaction = $transaction->getOrderTransaction();
+        $order = $transaction->getOrder();
+        $totalPrice = $orderTransaction->getAmount()->getTotalPrice();
+        $currency = $salesChannelContext->getCurrency();
+        $currencyCode = $currency !== null ? strtoupper($currency->getIsoCode()) : '';
+        if ($totalPrice <= 0 || $currencyCode === '') {
+            throw new RuntimeException('Shopware order amount or currency is invalid.');
         }
 
         return [
-            'amount_sats' => $amountSats,
+            'fiat_amount' => number_format($totalPrice, 2, '.', ''),
+            'fiat_currency' => $currencyCode,
             'webhook_url' => $this->generateUrl('frontend.manatee.payment.webhook'),
             'required_confirmations' => $this->configService->getConfirmationsRequired($salesChannelContext->getSalesChannelId()),
             'expires_in' => $this->configService->getPaymentExpiryMinutes($salesChannelContext->getSalesChannelId()) * 60,
@@ -128,13 +133,4 @@ class ManateeAsyncPaymentHandler implements AsyncPaymentHandlerInterface
         );
     }
 
-    private function calculateAmountSats(float $totalPrice, ?string $salesChannelId): int
-    {
-        $satsPerCurrencyUnit = $this->configService->getSatsPerCurrencyUnit($salesChannelId);
-        if ($satsPerCurrencyUnit <= 0) {
-            return 0;
-        }
-
-        return max(1, (int) round($totalPrice * $satsPerCurrencyUnit));
-    }
 }

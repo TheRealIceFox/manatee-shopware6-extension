@@ -38,11 +38,13 @@ class WebhookValidatorTest extends TestCase
         $validator = new WebhookValidator($this->createMock(Logger::class));
         $signedBody = '{"version":"1","type":"payment.detected","data":{"payment_id":"pay_1"}}';
         $tamperedBody = "{\n\"version\":\"1\",\"type\":\"payment.detected\",\"data\":{\"payment_id\":\"pay_1\"}}";
-        $signature = hash_hmac('sha256', $signedBody, 'secret');
+        $timestamp = (string) time();
+        $signature = hash_hmac('sha256', $timestamp . '.' . $signedBody, 'secret');
         $request = Request::create('/manatee/payment/webhook', 'POST', [], [], [], [], $tamperedBody);
-        $request->headers->set('X-Event-ID', 'evt_1');
-        $request->headers->set('X-Event-Type', 'payment.detected');
-        $request->headers->set('X-Signature', 'sha256=' . $signature);
+        $request->headers->set('X-Manatee-Event-Id', 'evt_1');
+        $request->headers->set('X-Manatee-Event-Type', 'payment.detected');
+        $request->headers->set('X-Manatee-Timestamp', $timestamp);
+        $request->headers->set('X-Manatee-Signature', 'sha256=' . $signature);
 
         $this->expectExceptionMessage('invalid_signature');
         $validator->validate($request, 'secret');
@@ -60,9 +62,10 @@ class WebhookValidatorTest extends TestCase
     {
         $validator = new WebhookValidator($this->createMock(Logger::class));
         $request = Request::create('/manatee/payment/webhook', 'POST', [], [], [], [], '{}');
-        $request->headers->set('X-Event-ID', 'evt_bad');
-        $request->headers->set('X-Event-Type', 'payment.detected');
-        $request->headers->set('X-Signature', 'sha256=bad');
+        $request->headers->set('X-Manatee-Event-Id', 'evt_bad');
+        $request->headers->set('X-Manatee-Event-Type', 'payment.detected');
+        $request->headers->set('X-Manatee-Timestamp', (string) time());
+        $request->headers->set('X-Manatee-Signature', 'sha256=bad');
 
         $this->expectExceptionMessage('invalid_signature');
         $validator->validate($request, 'secret');
@@ -94,13 +97,24 @@ class WebhookValidatorTest extends TestCase
         $validator->validate($this->signedRequest('{"version":"1"', 'secret', 'payment.detected'), 'secret');
     }
 
-    private function signedRequest(string $body, string $secret, ?string $eventType = null): Request
+    public function testStaleTimestampIsRejected(): void
     {
-        $signature = hash_hmac('sha256', $body, $secret);
+        $validator = new WebhookValidator($this->createMock(Logger::class));
+        $body = '{"version":"1","type":"payment.detected","data":{"payment_id":"pay_1"}}';
+
+        $this->expectExceptionMessage('invalid_signature');
+        $validator->validate($this->signedRequest($body, 'secret', null, (string) (time() - 600)), 'secret');
+    }
+
+    private function signedRequest(string $body, string $secret, ?string $eventType = null, ?string $timestamp = null): Request
+    {
+        $timestamp ??= (string) time();
+        $signature = hash_hmac('sha256', $timestamp . '.' . $body, $secret);
         $request = Request::create('/manatee/payment/webhook', 'POST', [], [], [], [], $body);
-        $request->headers->set('X-Event-ID', 'evt_1');
-        $request->headers->set('X-Event-Type', $eventType ?? (json_decode($body, true)['type'] ?? 'payment.detected'));
-        $request->headers->set('X-Signature', 'sha256=' . $signature);
+        $request->headers->set('X-Manatee-Event-Id', 'evt_1');
+        $request->headers->set('X-Manatee-Event-Type', $eventType ?? (json_decode($body, true)['type'] ?? 'payment.detected'));
+        $request->headers->set('X-Manatee-Timestamp', $timestamp);
+        $request->headers->set('X-Manatee-Signature', 'sha256=' . $signature);
 
         return $request;
     }

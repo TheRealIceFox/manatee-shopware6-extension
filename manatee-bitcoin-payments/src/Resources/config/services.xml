@@ -23,7 +23,7 @@
         </service>
 
         <service id="ManateeBitcoinPayments\Service\PaymentStateService">
-            <argument type="service" id="state_machine.registry"/>
+            <argument type="service" id="Shopware\Core\System\StateMachine\StateMachineRegistry"/>
             <argument type="service" id="order_transaction.repository"/>
             <argument type="service" id="ManateeBitcoinPayments\Service\ConfigService"/>
             <argument type="service" id="ManateeBitcoinPayments\Service\Logger"/>
@@ -35,6 +35,7 @@
 
         <service id="ManateeBitcoinPayments\Installer\PaymentMethodInstaller" public="true">
             <argument type="service" id="payment_method.repository"/>
+            <argument type="service" id="custom_field_set.repository"/>
         </service>
 
         <service id="ManateeBitcoinPayments\Payment\ManateeAsyncPaymentHandler">
@@ -52,6 +53,7 @@
             <argument type="service" id="ManateeBitcoinPayments\Service\ApiClient"/>
             <argument type="service" id="ManateeBitcoinPayments\Service\PaymentIntentPersister"/>
             <argument type="service" id="ManateeBitcoinPayments\Service\PaymentStateService"/>
+            <argument type="service" id="order_transaction.repository"/>
             <argument type="service" id="router"/>
             <call method="setContainer">
                 <argument type="service" id="service_container"/>
@@ -67,9 +69,17 @@
             <argument type="service" id="order_transaction.repository"/>
             <argument type="service" id="cache.app"/>
             <argument type="service" id="ManateeBitcoinPayments\Service\Logger"/>
+            <call method="setContainer">
+                <argument type="service" id="service_container"/>
+            </call>
         </service>
 
         <service id="ManateeBitcoinPayments\Subscriber\PaymentMethodSubscriber">
+            <argument type="service" id="ManateeBitcoinPayments\Service\ApiClient"/>
+            <argument type="service" id="ManateeBitcoinPayments\Service\PaymentIntentPersister"/>
+            <argument type="service" id="order_transaction.repository"/>
+            <argument type="service" id="order.repository"/>
+            <argument type="service" id="ManateeBitcoinPayments\Service\Logger"/>
             <tag name="kernel.event_subscriber"/>
         </service>
     </services>

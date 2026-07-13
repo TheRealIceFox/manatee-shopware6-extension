@@ -3,21 +3,31 @@
 namespace ManateeBitcoinPayments\Installer;
 
 use ManateeBitcoinPayments\Payment\ManateeAsyncPaymentHandler;
+use ManateeBitcoinPayments\Service\ManateeCustomFields;
 use Shopware\Core\Framework\Context;
 use Shopware\Core\Framework\DataAbstractionLayer\EntityRepository;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\Criteria;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\Filter\EqualsFilter;
+use Shopware\Core\Framework\Uuid\Uuid;
+use Shopware\Core\System\CustomField\CustomFieldTypes;
 
 class PaymentMethodInstaller
 {
-    public function __construct(private readonly EntityRepository $paymentMethodRepository)
-    {
+    public function __construct(
+        private readonly EntityRepository $paymentMethodRepository,
+        private readonly EntityRepository $customFieldSetRepository
+    ) {
     }
 
     public function install(Context $context): void
     {
-        $id = $this->getPaymentMethodId($context);
+        $this->installPaymentMethod($context);
+        $this->installCustomFields($context);
+    }
 
+    private function installPaymentMethod(Context $context): void
+    {
+        $id = $this->getPaymentMethodId($context);
         $payload = [
             'handlerIdentifier' => ManateeAsyncPaymentHandler::class,
             'technicalName' => 'manatee_bitcoin',
@@ -41,6 +51,88 @@ class PaymentMethodInstaller
         }
 
         $this->paymentMethodRepository->upsert([$payload], $context);
+    }
+
+    private function installCustomFields(Context $context): void
+    {
+        $this->customFieldSetRepository->upsert([
+            [
+                'id' => Uuid::fromStringToHex('manatee_order_payment_review'),
+                'name' => 'manatee_order_payment_review',
+                'config' => [
+                    'label' => [
+                        'en-GB' => 'Manatee payment review',
+                        'de-DE' => 'Manatee Zahlungsprüfung',
+                    ],
+                ],
+                'relations' => [
+                    ['entityName' => 'order'],
+                ],
+                'customFields' => [
+                    [
+                        'id' => Uuid::fromStringToHex(ManateeCustomFields::ORDER_MANUAL_REVIEW_REQUIRED),
+                        'name' => ManateeCustomFields::ORDER_MANUAL_REVIEW_REQUIRED,
+                        'type' => CustomFieldTypes::BOOL,
+                        'config' => [
+                            'label' => [
+                                'en-GB' => 'Manual review required',
+                                'de-DE' => 'Manuelle Prüfung erforderlich',
+                            ],
+                            'customFieldPosition' => 1,
+                        ],
+                    ],
+                    [
+                        'id' => Uuid::fromStringToHex(ManateeCustomFields::ORDER_MANUAL_REVIEW_MESSAGE),
+                        'name' => ManateeCustomFields::ORDER_MANUAL_REVIEW_MESSAGE,
+                        'type' => CustomFieldTypes::TEXT,
+                        'config' => [
+                            'label' => [
+                                'en-GB' => 'Review note',
+                                'de-DE' => 'Prüfhinweis',
+                            ],
+                            'componentName' => 'sw-textarea-field',
+                            'customFieldPosition' => 2,
+                        ],
+                    ],
+                    [
+                        'id' => Uuid::fromStringToHex(ManateeCustomFields::ORDER_MANUAL_REVIEW_PAYMENT_ID),
+                        'name' => ManateeCustomFields::ORDER_MANUAL_REVIEW_PAYMENT_ID,
+                        'type' => CustomFieldTypes::TEXT,
+                        'config' => [
+                            'label' => [
+                                'en-GB' => 'Manatee payment ID',
+                                'de-DE' => 'Manatee Payment ID',
+                            ],
+                            'customFieldPosition' => 3,
+                        ],
+                    ],
+                    [
+                        'id' => Uuid::fromStringToHex(ManateeCustomFields::ORDER_MANUAL_REVIEW_PAYMENT_STATUS),
+                        'name' => ManateeCustomFields::ORDER_MANUAL_REVIEW_PAYMENT_STATUS,
+                        'type' => CustomFieldTypes::TEXT,
+                        'config' => [
+                            'label' => [
+                                'en-GB' => 'Manatee payment status',
+                                'de-DE' => 'Manatee Zahlungsstatus',
+                            ],
+                            'customFieldPosition' => 4,
+                        ],
+                    ],
+                    [
+                        'id' => Uuid::fromStringToHex(ManateeCustomFields::ORDER_MANUAL_REVIEW_REASON),
+                        'name' => ManateeCustomFields::ORDER_MANUAL_REVIEW_REASON,
+                        'type' => CustomFieldTypes::TEXT,
+                        'config' => [
+                            'label' => [
+                                'en-GB' => 'Review reason',
+                                'de-DE' => 'Prüfgrund',
+                            ],
+                            'customFieldPosition' => 5,
+                        ],
+                    ],
+                ],
+            ],
+        ], $context);
     }
 
     public function activate(Context $context): void

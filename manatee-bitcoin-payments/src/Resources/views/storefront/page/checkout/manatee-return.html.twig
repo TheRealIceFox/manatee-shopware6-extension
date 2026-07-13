@@ -1,36 +1,375 @@
-{% sw_extends '@Storefront/storefront/base.html.twig' %}
+{% sw_extends '@Storefront/storefront/page/checkout/_page.html.twig' %}
 
-{% block base_content %}
-    <div class="container manatee-payment-return">
-        <h1>{{ 'manatee.return.title'|trans|sw_sanitize }}</h1>
+{% block base_header %}
+    {% sw_include '@Storefront/storefront/layout/header/header-minimal.html.twig' %}
+{% endblock %}
 
-        {% if manateeStatus == 'detected' %}
-            <p>{{ 'manatee.return.detected'|trans|sw_sanitize }}</p>
-        {% elseif manateeStatus == 'confirmed' %}
-            <p>{{ 'manatee.return.confirmed'|trans|sw_sanitize }}</p>
-        {% elseif manateeStatus == 'expired' %}
-            <p>{{ 'manatee.return.expired'|trans|sw_sanitize }}</p>
-        {% elseif manateeStatus == 'failed' or manateeStatus == 'cancelled' %}
-            <p>{{ 'manatee.return.failed'|trans|sw_sanitize }}</p>
-        {% else %}
-            <p>{{ 'manatee.return.pending'|trans|sw_sanitize }}</p>
-        {% endif %}
+{% block base_navigation %}{% endblock %}
 
-        {% if manateeAddress and manateeAmountSats %}
-            <dl>
-                <dt>{{ 'manatee.return.amount'|trans|sw_sanitize }}</dt>
-                <dd>{{ manateeAmountSats|sw_sanitize }} sats</dd>
-                <dt>{{ 'manatee.return.address'|trans|sw_sanitize }}</dt>
-                <dd><code>{{ manateeAddress|sw_sanitize }}</code></dd>
-                {% if manateeExpiresAt %}
-                    <dt>{{ 'manatee.return.expiresAt'|trans|sw_sanitize }}</dt>
-                    <dd>{{ manateeExpiresAt|sw_sanitize }}</dd>
-                {% endif %}
-            </dl>
-        {% endif %}
+{% block page_checkout_aside %}{% endblock %}
 
-        <a class="btn btn-primary" href="{{ orderOverviewUrl }}">
-            {{ 'manatee.return.orderOverview'|trans|sw_sanitize }}
-        </a>
+{% block page_checkout_main_content %}
+    {% set manateeDelivery = manateeOrder and manateeOrder.deliveries ? manateeOrder.deliveries|first : null %}
+    {% set manateeShippingAddress = manateeDelivery ? manateeDelivery.shippingOrderAddress : null %}
+    {% set manateeCurrencyIso = manateeOrder and manateeOrder.currency ? manateeOrder.currency.isoCode : manateeCurrency %}
+
+    <div class="card checkout-card manatee-payment-return">
+        <div class="card-body">
+            <h1 class="finish-header">{{ 'manatee.return.title'|trans|sw_sanitize }}</h1>
+
+            {% if manateeStatus == 'detected' %}
+                {% set manateeStatusText = 'manatee.return.detected'|trans|sw_sanitize %}
+            {% elseif manateeStatus == 'confirmed' %}
+                {% set manateeStatusText = 'manatee.return.confirmed'|trans|sw_sanitize %}
+            {% elseif manateeStatus == 'expired' %}
+                {% set manateeStatusText = 'manatee.return.expired'|trans|sw_sanitize %}
+            {% elseif manateeStatus == 'cancelled' %}
+                {% set manateeStatusText = 'manatee.return.cancelled'|trans|sw_sanitize %}
+            {% elseif manateeStatus == 'failed' %}
+                {% set manateeStatusText = 'manatee.return.failed'|trans|sw_sanitize %}
+            {% else %}
+                {% set manateeStatusText = 'manatee.return.pending'|trans|sw_sanitize %}
+            {% endif %}
+
+            <style>
+                .manatee-status-line {
+                    display: inline-flex;
+                    align-items: center;
+                    gap: 0.625rem;
+                    margin-bottom: 1rem;
+                }
+
+                .manatee-status-indicator {
+                    width: 0.55rem;
+                    height: 0.55rem;
+                    border-radius: 999px;
+                    flex: 0 0 auto;
+                    animation: manatee-status-pulse 2.4s ease-in-out infinite;
+                }
+
+                .manatee-status-indicator-confirmed,
+                .manatee-status-indicator-failed,
+                .manatee-status-indicator-cancelled {
+                    width: 0.9rem;
+                    height: 1rem;
+                    display: inline-flex;
+                    align-items: center;
+                    justify-content: center;
+                    align-self: center;
+                    background: transparent;
+                    border-radius: 0;
+                    box-shadow: none;
+                    animation: none;
+                    transform: translateY(-0.08rem);
+                }
+
+                .manatee-status-indicator-pending {
+                    background: #ffc107;
+                    box-shadow: 0 0 0 0.2rem rgba(255, 193, 7, 0.16);
+                }
+
+                .manatee-status-indicator-detected {
+                    background: #0d6efd;
+                    box-shadow: 0 0 0 0.2rem rgba(13, 110, 253, 0.12);
+                }
+
+                .manatee-status-indicator-confirmed {
+                    color: #198754;
+                }
+
+                .manatee-status-indicator-confirmed::before {
+                    content: "\2713";
+                    display: block;
+                    font-size: 0.9rem;
+                    font-weight: 700;
+                    line-height: 1;
+                }
+
+                .manatee-status-indicator-expired {
+                    background: #ffc107;
+                    box-shadow: 0 0 0 0.2rem rgba(255, 193, 7, 0.16);
+                }
+
+                .manatee-status-indicator-failed,
+                .manatee-status-indicator-cancelled {
+                    color: #dc3545;
+                }
+
+                .manatee-status-indicator-failed::before,
+                .manatee-status-indicator-cancelled::before {
+                    content: "\00d7";
+                    display: block;
+                    font-size: 1rem;
+                    font-weight: 700;
+                    line-height: 1;
+                }
+
+                @keyframes manatee-status-pulse {
+                    0%, 100% {
+                        opacity: 0.55;
+                        transform: scale(0.92);
+                    }
+
+                    50% {
+                        opacity: 1;
+                        transform: scale(1.08);
+                    }
+                }
+
+                @media (prefers-reduced-motion: reduce) {
+                    .manatee-status-indicator {
+                        animation: none;
+                    }
+                }
+            </style>
+
+            <div
+                class="manatee-status-line"
+                data-manatee-payment-status
+                data-status-url="{{ manateeStatusUrl }}"
+                data-status="{{ manateeStatus }}"
+                data-pending-text="{{ 'manatee.return.pending'|trans|sw_sanitize }}"
+                data-detected-text="{{ 'manatee.return.detected'|trans|sw_sanitize }}"
+                data-confirmed-text="{{ 'manatee.return.confirmed'|trans|sw_sanitize }}"
+                data-expired-text="{{ 'manatee.return.expired'|trans|sw_sanitize }}"
+                data-failed-text="{{ 'manatee.return.failed'|trans|sw_sanitize }}"
+                data-cancelled-text="{{ 'manatee.return.cancelled'|trans|sw_sanitize }}"
+                role="status"
+                aria-live="polite"
+            >
+                <span data-manatee-status-text>{{ manateeStatusText }}</span>
+                <span
+                    class="manatee-status-indicator manatee-status-indicator-{{ manateeStatus }}"
+                    data-manatee-status-indicator
+                    aria-hidden="true"
+                ></span>
+            </div>
+
+            {% if manateeAddress and manateeAmountSats %}
+                <div class="row g-4 align-items-start">
+                    {% if manateeQrCode %}
+                        <div class="col-md-auto">
+                            <img
+                                class="img-thumbnail"
+                                src="{{ manateeQrCode }}"
+                                alt="{{ 'manatee.return.qrAlt'|trans|sw_sanitize }}"
+                                width="220"
+                                height="220"
+                                loading="lazy"
+                            >
+                        </div>
+                    {% endif %}
+
+                    <div class="col">
+                        <div class="card-title">{{ 'manatee.return.detailsTitle'|trans|sw_sanitize }}</div>
+
+                        <dl class="row mb-0">
+                            <dt class="col-sm-4">{{ 'manatee.return.amount'|trans|sw_sanitize }}</dt>
+                            <dd class="col-sm-8">{{ manateeAmountSats|sw_sanitize }} sats</dd>
+
+                            {% if manateeFiatAmount and manateeCurrency %}
+                                <dt class="col-sm-4">{{ 'manatee.return.fiatAmount'|trans|sw_sanitize }}</dt>
+                                <dd class="col-sm-8">{{ manateeFiatAmount|number_format(2, '.', '') }} {{ manateeCurrency|sw_sanitize }}</dd>
+                            {% endif %}
+
+                            <dt class="col-sm-4">{{ 'manatee.return.address'|trans|sw_sanitize }}</dt>
+                            <dd class="col-sm-8 text-break"><code>{{ manateeAddress|sw_sanitize }}</code></dd>
+
+                            {% if manateePaymentId %}
+                                <dt class="col-sm-4">{{ 'manatee.return.paymentId'|trans|sw_sanitize }}</dt>
+                                <dd class="col-sm-8 text-break"><code>{{ manateePaymentId|sw_sanitize }}</code></dd>
+                            {% endif %}
+
+                            {% if manateeTxid %}
+                                {% set manateeTxidRowClass = '' %}
+                            {% else %}
+                                {% set manateeTxidRowClass = 'd-none' %}
+                            {% endif %}
+                            <dt class="col-sm-4 {{ manateeTxidRowClass }}" data-manatee-txid-label>{{ 'manatee.return.txid'|trans|sw_sanitize }}</dt>
+                            <dd class="col-sm-8 text-break {{ manateeTxidRowClass }}" data-manatee-txid-value><code>{{ manateeTxid|sw_sanitize }}</code></dd>
+
+                            <dt class="col-sm-4">{{ 'manatee.return.confirmations'|trans|sw_sanitize }}</dt>
+                            <dd class="col-sm-8" data-manatee-confirmations>
+                                {% if manateeConfirmations is not same as(null) %}{{ manateeConfirmations|sw_sanitize }}{% else %}0{% endif %}
+                            </dd>
+
+                            {% if manateeExpiresAt %}
+                                <dt class="col-sm-4">{{ 'manatee.return.expiresAt'|trans|sw_sanitize }}</dt>
+                                <dd class="col-sm-8">{{ manateeExpiresAt|sw_sanitize }}</dd>
+                            {% endif %}
+                        </dl>
+                    </div>
+                </div>
+            {% endif %}
+
+            {% if manateeOrder %}
+                <hr class="my-4">
+
+                <div class="row g-4">
+                    <div class="col-lg-7">
+                        <h2 class="h4">{{ 'manatee.return.orderDetails'|trans|sw_sanitize }}</h2>
+
+                        <dl class="row mb-3">
+                            {% if manateeOrder.orderNumber %}
+                                <dt class="col-sm-4">{{ 'manatee.return.orderNumber'|trans|sw_sanitize }}</dt>
+                                <dd class="col-sm-8">{{ manateeOrder.orderNumber|sw_sanitize }}</dd>
+                            {% endif %}
+
+                            <dt class="col-sm-4">{{ 'manatee.return.orderTotal'|trans|sw_sanitize }}</dt>
+                            <dd class="col-sm-8">{{ manateeOrder.amountTotal|number_format(2, '.', '') }} {{ manateeCurrencyIso|sw_sanitize }}</dd>
+
+                            {% if manateeDelivery and manateeDelivery.shippingMethod %}
+                                <dt class="col-sm-4">{{ 'manatee.return.shippingMethod'|trans|sw_sanitize }}</dt>
+                                <dd class="col-sm-8">{{ manateeDelivery.shippingMethod.translated.name|sw_sanitize }}</dd>
+                            {% endif %}
+                        </dl>
+
+                        {% if manateeOrder.lineItems and manateeOrder.lineItems|length > 0 %}
+                            <div class="table-responsive">
+                                <table class="table table-sm align-middle">
+                                    <thead>
+                                        <tr>
+                                            <th>{{ 'manatee.return.product'|trans|sw_sanitize }}</th>
+                                            <th class="text-end">{{ 'manatee.return.quantity'|trans|sw_sanitize }}</th>
+                                            <th class="text-end">{{ 'manatee.return.total'|trans|sw_sanitize }}</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody>
+                                        {% for lineItem in manateeOrder.lineItems %}
+                                            <tr>
+                                                <td>{{ lineItem.label|sw_sanitize }}</td>
+                                                <td class="text-end">{{ lineItem.quantity|sw_sanitize }}</td>
+                                                <td class="text-end">{{ lineItem.totalPrice|number_format(2, '.', '') }} {{ manateeCurrencyIso|sw_sanitize }}</td>
+                                            </tr>
+                                        {% endfor %}
+                                    </tbody>
+                                </table>
+                            </div>
+                        {% endif %}
+                    </div>
+
+                    <div class="col-lg-5">
+                        <div class="row g-4">
+                            {% if manateeOrder.billingAddress %}
+                                <div class="col-sm-6 col-lg-12">
+                                    <h2 class="h4">{{ 'manatee.return.billingAddress'|trans|sw_sanitize }}</h2>
+                                    <address class="mb-0">
+                                        {{ manateeOrder.billingAddress.firstName|sw_sanitize }} {{ manateeOrder.billingAddress.lastName|sw_sanitize }}<br>
+                                        {{ manateeOrder.billingAddress.street|sw_sanitize }}<br>
+                                        {{ manateeOrder.billingAddress.zipcode|sw_sanitize }} {{ manateeOrder.billingAddress.city|sw_sanitize }}<br>
+                                        {% if manateeOrder.billingAddress.country %}
+                                            {{ manateeOrder.billingAddress.country.translated.name|sw_sanitize }}
+                                        {% endif %}
+                                    </address>
+                                </div>
+                            {% endif %}
+
+                            {% if manateeShippingAddress %}
+                                <div class="col-sm-6 col-lg-12">
+                                    <h2 class="h4">{{ 'manatee.return.shippingAddress'|trans|sw_sanitize }}</h2>
+                                    <address class="mb-0">
+                                        {{ manateeShippingAddress.firstName|sw_sanitize }} {{ manateeShippingAddress.lastName|sw_sanitize }}<br>
+                                        {{ manateeShippingAddress.street|sw_sanitize }}<br>
+                                        {{ manateeShippingAddress.zipcode|sw_sanitize }} {{ manateeShippingAddress.city|sw_sanitize }}<br>
+                                        {% if manateeShippingAddress.country %}
+                                            {{ manateeShippingAddress.country.translated.name|sw_sanitize }}
+                                        {% endif %}
+                                    </address>
+                                </div>
+                            {% endif %}
+                        </div>
+                    </div>
+                </div>
+            {% endif %}
+
+            <div class="mt-4">
+                <a class="btn btn-primary" href="{{ orderOverviewUrl }}">
+                    {{ 'manatee.return.orderOverview'|trans|sw_sanitize }}
+                </a>
+            </div>
+        </div>
     </div>
+
+    <script>
+        window.addEventListener('DOMContentLoaded', function () {
+            var statusBox = document.querySelector('[data-manatee-payment-status]');
+            if (!statusBox || !statusBox.dataset.statusUrl) {
+                return;
+            }
+
+            var statusText = statusBox.querySelector('[data-manatee-status-text]');
+            var statusIndicator = statusBox.querySelector('[data-manatee-status-indicator]');
+            var confirmations = document.querySelector('[data-manatee-confirmations]');
+            var txidLabel = document.querySelector('[data-manatee-txid-label]');
+            var txidValue = document.querySelector('[data-manatee-txid-value]');
+            var indicatorClasses = [
+                'manatee-status-indicator-pending',
+                'manatee-status-indicator-detected',
+                'manatee-status-indicator-confirmed',
+                'manatee-status-indicator-expired',
+                'manatee-status-indicator-failed',
+                'manatee-status-indicator-cancelled'
+            ];
+
+            function applyStatus(data) {
+                var status = data.status || 'pending';
+                var textKey = status + 'Text';
+                statusBox.dataset.status = status;
+
+                if (statusText && statusBox.dataset[textKey]) {
+                    statusText.textContent = statusBox.dataset[textKey];
+                }
+
+                if (statusIndicator) {
+                    indicatorClasses.forEach(function (className) {
+                        statusIndicator.classList.remove(className);
+                    });
+                    statusIndicator.classList.add('manatee-status-indicator-' + status);
+                }
+
+                if (confirmations && data.confirmations !== null && data.confirmations !== undefined) {
+                    confirmations.textContent = data.confirmations;
+                }
+
+                if (data.txid && txidLabel && txidValue) {
+                    txidLabel.classList.remove('d-none');
+                    txidValue.classList.remove('d-none');
+                    txidValue.textContent = data.txid;
+                }
+
+                return data.isTerminal === true;
+            }
+
+            function pollStatus() {
+                fetch(statusBox.dataset.statusUrl, { credentials: 'same-origin' })
+                    .then(function (response) {
+                        if (!response.ok) {
+                            throw new Error('Status request failed');
+                        }
+
+                        return response.json();
+                    })
+                    .then(function (data) {
+                        if (!applyStatus(data)) {
+                            window.setTimeout(pollStatus, 5000);
+                        }
+                    })
+                    .catch(function () {
+                        window.setTimeout(pollStatus, 10000);
+                    });
+            }
+
+            if (statusBox.dataset.status !== 'confirmed'
+                && statusBox.dataset.status !== 'expired'
+                && statusBox.dataset.status !== 'failed'
+                && statusBox.dataset.status !== 'cancelled'
+            ) {
+                window.setTimeout(pollStatus, 5000);
+            }
+        });
+    </script>
+{% endblock %}
+
+{% block base_footer %}
+    {% sw_include '@Storefront/storefront/layout/footer/footer-minimal.html.twig' %}
 {% endblock %}

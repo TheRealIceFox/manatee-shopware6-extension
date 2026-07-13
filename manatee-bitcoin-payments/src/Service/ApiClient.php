@@ -43,6 +43,15 @@ class ApiClient
         ], $salesChannelId);
     }
 
+    public function cancelPaymentIntent(string $paymentIntentId, ?string $salesChannelId = null): array
+    {
+        return $this->request('POST', '/v1/btc/payments/' . rawurlencode($paymentIntentId) . '/cancel', [
+            'headers' => [
+                'Authorization' => 'Bearer ' . $this->configService->getApiKey($salesChannelId),
+            ],
+        ], $salesChannelId);
+    }
+
     private function request(string $method, string $endpointPath, array $options, ?string $salesChannelId): array
     {
         $baseUrl = $this->configService->getApiBaseUrl($salesChannelId);

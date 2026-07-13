@@ -76,6 +76,30 @@ class PaymentStateServiceTest extends TestCase
         $service->applyManateeStatus('tx_1', 'detected', Context::createDefaultContext());
     }
 
+    public function testDetectedPaymentUsesShopwareDoPayTransition(): void
+    {
+        $context = Context::createDefaultContext();
+        $registry = $this->createMock(StateMachineRegistry::class);
+        $registry->expects(self::once())->method('transition')->with(
+            self::callback(static function (Transition $transition): bool {
+                return $transition->getEntityName() === 'order_transaction'
+                    && $transition->getEntityId() === 'tx_1'
+                    && $transition->getTransitionName() === 'do_pay'
+                    && $transition->getStateFieldName() === 'stateId';
+            }),
+            $context
+        );
+
+        $service = new PaymentStateService(
+            $registry,
+            $this->repositoryWithState('open'),
+            $this->configService(),
+            $this->createMock(Logger::class)
+        );
+
+        $service->applyManateeStatus('tx_1', 'detected', $context);
+    }
+
     private function configService(): ConfigService
     {
         $config = $this->createMock(ConfigService::class);
