@@ -1,0 +1,7 @@
+{
+    "manatee-api-test": {
+        "button": "Test saved API configuration",
+        "success": "The Manatee API connection was successful.",
+        "error": "The Manatee API connection failed. Check the saved URL and API key."
+    }
+}

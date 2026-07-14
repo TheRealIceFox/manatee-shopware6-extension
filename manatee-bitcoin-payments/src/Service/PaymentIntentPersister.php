@@ -2,10 +2,13 @@
 
 namespace ManateeBitcoinPayments\Service;
 
+use Doctrine\DBAL\Connection;
+use Doctrine\DBAL\ParameterType;
 use Shopware\Core\Framework\Context;
 use Shopware\Core\Framework\DataAbstractionLayer\EntityRepository;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\Criteria;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\Filter\EqualsFilter;
+use Shopware\Core\Framework\Uuid\Uuid;
 
 class PaymentIntentPersister
 {
@@ -25,9 +28,12 @@ class PaymentIntentPersister
     public const FIELD_LAST_EVENT_ID = 'manatee_last_event_id';
     public const FIELD_MANUAL_REVIEW = 'manatee_manual_review';
     public const FIELD_MANUAL_REVIEW_REASON = 'manatee_manual_review_reason';
+    public const FIELD_RETURN_URL = 'manatee_shopware_return_url';
 
-    public function __construct(private readonly EntityRepository $orderTransactionRepository)
-    {
+    public function __construct(
+        private readonly EntityRepository $orderTransactionRepository,
+        private readonly Connection $connection,
+    ) {
     }
 
     public function persistIntent(string $transactionId, array $intent, Context $context, array $extra = []): void
@@ -44,8 +50,15 @@ class PaymentIntentPersister
         $fields[self::FIELD_ENVIRONMENT_MODE] = isset($extra['environment_mode']) ? (string) $extra['environment_mode'] : null;
         $fields[self::FIELD_STATUS] = isset($intent['status']) ? (string) $intent['status'] : 'pending';
         $fields[self::FIELD_EXPIRES_AT] = isset($intent['expires_at']) ? (string) $intent['expires_at'] : null;
+        $fields[self::FIELD_RETURN_URL] = isset($extra['return_url']) && is_string($extra['return_url'])
+            ? $extra['return_url']
+            : null;
 
         $this->saveCustomFields($transactionId, $fields, $context);
+
+        if (is_string($fields[self::FIELD_INTENT_ID]) && $fields[self::FIELD_INTENT_ID] !== '') {
+            $this->savePaymentReference($fields[self::FIELD_INTENT_ID], $transactionId);
+        }
     }
 
     public function updateFromIntent(string $transactionId, array $intent, Context $context): void
@@ -109,6 +122,17 @@ class PaymentIntentPersister
         $this->saveCustomFields($transactionId, $fields, $context);
     }
 
+    public function updateReturnUrl(string $transactionId, ?string $returnUrl, Context $context): void
+    {
+        if ($returnUrl === null || $returnUrl === '') {
+            return;
+        }
+
+        $fields = $this->getCustomFields($transactionId, $context);
+        $fields[self::FIELD_RETURN_URL] = $returnUrl;
+        $this->saveCustomFields($transactionId, $fields, $context);
+    }
+
     public function getIntentId(string $transactionId, Context $context): ?string
     {
         $fields = $this->getCustomFields($transactionId, $context);
@@ -119,8 +143,20 @@ class PaymentIntentPersister
 
     public function findTransactionIdByPaymentId(string $paymentId, Context $context): ?string
     {
+        $transactionId = $this->connection->fetchOne(
+            'SELECT `order_transaction_id` FROM `manatee_payment_reference` WHERE `payment_intent_id` = :paymentId',
+            ['paymentId' => $paymentId],
+        );
+        if (is_string($transactionId) && $transactionId !== '') {
+            return Uuid::fromBytesToHex($transactionId);
+        }
+
         $criteria = (new Criteria())->addFilter(new EqualsFilter('customFields.' . self::FIELD_INTENT_ID, $paymentId));
         $ids = $this->orderTransactionRepository->searchIds($criteria, $context)->getIds();
+
+        if (isset($ids[0])) {
+            $this->savePaymentReference($paymentId, $ids[0]);
+        }
 
         return $ids[0] ?? null;
     }
@@ -145,5 +181,28 @@ class PaymentIntentPersister
                 'customFields' => $fields,
             ],
         ], $context);
+    }
+
+    private function savePaymentReference(string $paymentId, string $transactionId): void
+    {
+        $this->connection->executeStatement(
+            <<<'SQL'
+                INSERT INTO `manatee_payment_reference`
+                    (`payment_intent_id`, `order_transaction_id`, `created_at`)
+                VALUES (:paymentId, :transactionId, NOW(3))
+                ON DUPLICATE KEY UPDATE
+                    `payment_intent_id` = VALUES(`payment_intent_id`),
+                    `order_transaction_id` = VALUES(`order_transaction_id`),
+                    `updated_at` = NOW(3)
+            SQL,
+            [
+                'paymentId' => $paymentId,
+                'transactionId' => Uuid::fromHexToBytes($transactionId),
+            ],
+            [
+                'paymentId' => ParameterType::STRING,
+                'transactionId' => ParameterType::BINARY,
+            ],
+        );
     }
 }

@@ -2,12 +2,12 @@
 
 namespace ManateeBitcoinPayments\Controller;
 
-use ManateeBitcoinPayments\Service\ApiClient;
+use DateTimeImmutable;
+use Exception;
 use ManateeBitcoinPayments\Service\PaymentIntentPersister;
-use ManateeBitcoinPayments\Service\PaymentStateService;
 use ManateeBitcoinPayments\Service\QrCode;
+use ManateeBitcoinPayments\Service\ReturnTokenService;
 use Shopware\Core\Checkout\Order\Aggregate\OrderTransaction\OrderTransactionEntity;
-use Shopware\Core\Checkout\Order\OrderEntity;
 use Shopware\Core\Framework\Context;
 use Shopware\Core\Framework\DataAbstractionLayer\EntityRepository;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\Criteria;
@@ -16,34 +16,37 @@ use Shopware\Storefront\Controller\StorefrontController;
 use Symfony\Component\HttpFoundation\JsonResponse;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\Response;
+use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
 use Symfony\Component\Routing\Generator\UrlGeneratorInterface;
 use Symfony\Component\Routing\RouterInterface;
-use Throwable;
 
 class PaymentController extends StorefrontController
 {
     public function __construct(
-        private readonly ApiClient $apiClient,
         private readonly PaymentIntentPersister $persister,
-        private readonly PaymentStateService $paymentStateService,
         private readonly EntityRepository $orderTransactionRepository,
-        private readonly RouterInterface $router
+        private readonly RouterInterface $router,
+        private readonly ReturnTokenService $returnTokenService,
     ) {
     }
 
     public function returnPage(Request $request, SalesChannelContext $salesChannelContext): Response
     {
-        $transactionId = (string) $request->query->get('transactionId', '');
-        [$rawStatus, $fields] = $this->syncPaymentIntent($transactionId, $salesChannelContext);
+        [$transactionId, $expiresAt, $token] = $this->validatedRequestParameters($request, $salesChannelContext);
+        $transaction = $this->loadTransaction($transactionId, $salesChannelContext->getContext());
+        if ($transaction?->getOrder()?->getSalesChannelId() !== $salesChannelContext->getSalesChannelId()) {
+            throw new NotFoundHttpException();
+        }
+
+        [$rawStatus, $fields] = $this->localPaymentIntent($transactionId, $salesChannelContext->getContext());
         $status = $this->displayStatus($rawStatus);
-        $transaction = $transactionId !== '' ? $this->loadTransaction($transactionId, $salesChannelContext->getContext()) : null;
-        $order = $transaction?->getOrder();
+        $order = $transaction->getOrder();
 
         $address = (string) ($fields[PaymentIntentPersister::FIELD_BITCOIN_ADDRESS] ?? '');
         $amountSats = isset($fields[PaymentIntentPersister::FIELD_AMOUNT_SATS]) ? (int) $fields[PaymentIntentPersister::FIELD_AMOUNT_SATS] : 0;
         $bitcoinUri = $this->buildBitcoinUri($address, $amountSats);
 
-        return $this->renderStorefront('@ManateeBitcoinPayments/storefront/page/checkout/manatee-return.html.twig', [
+        $response = $this->renderStorefront('@ManateeBitcoinPayments/storefront/page/checkout/manatee-return.html.twig', [
             'manateeStatus' => $status,
             'manateePaymentId' => $fields[PaymentIntentPersister::FIELD_INTENT_ID] ?? '',
             'manateeAddress' => $address,
@@ -54,22 +57,41 @@ class PaymentController extends StorefrontController
             'manateeQrCode' => $bitcoinUri !== '' ? QrCode::svgDataUri($bitcoinUri) : '',
             'manateeTxid' => $fields[PaymentIntentPersister::FIELD_TXID] ?? '',
             'manateeConfirmations' => $fields[PaymentIntentPersister::FIELD_CONFIRMATIONS] ?? null,
-            'manateeExpiresAt' => $fields[PaymentIntentPersister::FIELD_EXPIRES_AT] ?? '',
-            'manateeOrder' => $order instanceof OrderEntity ? $order : null,
+            'manateeExpiresAt' => $this->dateTime($fields[PaymentIntentPersister::FIELD_EXPIRES_AT] ?? null),
+            'manateeOrderNumber' => $order->getOrderNumber(),
+            'manateeOrderTotal' => $order->getAmountTotal(),
+            'manateeOrderCurrency' => $order->getCurrency()?->getIsoCode(),
+            'manateePollUntil' => $expiresAt,
             'manateeStatusUrl' => $transactionId !== ''
-                ? $this->router->generate('frontend.manatee.payment.status', ['transactionId' => $transactionId], UrlGeneratorInterface::ABSOLUTE_URL)
+                ? $this->router->generate('frontend.manatee.payment.status', [
+                    'transactionId' => $transactionId,
+                    'expires' => $expiresAt,
+                    'token' => $token,
+                ], UrlGeneratorInterface::ABSOLUTE_URL)
                 : '',
+            'manateeFinalizeUrl' => (string) ($fields[PaymentIntentPersister::FIELD_RETURN_URL] ?? ''),
             'orderOverviewUrl' => $this->router->generate('frontend.account.order.page', [], UrlGeneratorInterface::ABSOLUTE_URL),
         ]);
+        $response->setPrivate();
+        $response->setMaxAge(0);
+        $response->headers->set('Cache-Control', 'no-store, private');
+        $response->headers->set('X-Robots-Tag', 'noindex, nofollow');
+
+        return $response;
     }
 
     public function status(Request $request, SalesChannelContext $salesChannelContext): JsonResponse
     {
-        $transactionId = (string) $request->query->get('transactionId', '');
-        [$rawStatus, $fields] = $this->syncPaymentIntent($transactionId, $salesChannelContext);
+        [$transactionId] = $this->validatedRequestParameters($request, $salesChannelContext);
+        $transaction = $this->loadTransaction($transactionId, $salesChannelContext->getContext());
+        if ($transaction?->getOrder()?->getSalesChannelId() !== $salesChannelContext->getSalesChannelId()) {
+            throw new NotFoundHttpException();
+        }
+
+        [$rawStatus, $fields] = $this->localPaymentIntent($transactionId, $salesChannelContext->getContext());
         $status = $this->displayStatus($rawStatus);
 
-        return new JsonResponse([
+        $response = new JsonResponse([
             'status' => $status,
             'rawStatus' => $rawStatus,
             'isTerminal' => $this->isTerminalStatus($status),
@@ -78,40 +100,24 @@ class PaymentController extends StorefrontController
                 ? max(0, (int) $fields[PaymentIntentPersister::FIELD_CONFIRMATIONS])
                 : null,
         ]);
-    }
+        $response->setPrivate();
+        $response->headers->set('Cache-Control', 'no-store, private');
+        $response->headers->set('X-Robots-Tag', 'noindex, nofollow');
 
-    public function cancel(): Response
-    {
-        return $this->redirectToRoute('frontend.account.order.page');
+        return $response;
     }
 
     /**
      * @return array{0: string, 1: array<string, mixed>}
      */
-    private function syncPaymentIntent(string $transactionId, SalesChannelContext $salesChannelContext): array
+    private function localPaymentIntent(string $transactionId, Context $context): array
     {
         if ($transactionId === '') {
             return ['pending', []];
         }
 
-        $context = $salesChannelContext->getContext();
         $fields = $this->persister->getCustomFields($transactionId, $context);
         $status = isset($fields[PaymentIntentPersister::FIELD_STATUS]) ? (string) $fields[PaymentIntentPersister::FIELD_STATUS] : 'pending';
-        $intentId = $this->persister->getIntentId($transactionId, $context);
-
-        if ($intentId === null) {
-            return [$status, $fields];
-        }
-
-        try {
-            $intent = $this->apiClient->getPaymentIntent($intentId, $salesChannelContext->getSalesChannelId());
-            $status = isset($intent['status']) ? (string) $intent['status'] : $status;
-            $this->persister->updateFromIntent($transactionId, $intent, $context);
-            $this->paymentStateService->applyManateeStatus($transactionId, $status, $context, $salesChannelContext->getSalesChannelId());
-            $fields = $this->persister->getCustomFields($transactionId, $context);
-        } catch (Throwable) {
-            // Keep the last persisted local status when the API cannot be reached.
-        }
 
         return [$status, $fields];
     }
@@ -119,18 +125,35 @@ class PaymentController extends StorefrontController
     private function loadTransaction(string $transactionId, Context $context): ?OrderTransactionEntity
     {
         $criteria = (new Criteria([$transactionId]))
-            ->addAssociation('order.currency')
-            ->addAssociation('order.lineItems')
-            ->addAssociation('order.billingAddress.country')
-            ->addAssociation('order.billingAddress.countryState')
-            ->addAssociation('order.deliveries.shippingMethod')
-            ->addAssociation('order.deliveries.shippingOrderAddress.country')
-            ->addAssociation('order.deliveries.shippingOrderAddress.countryState')
-            ->addAssociation('order.transactions.paymentMethod');
+            ->addAssociation('order.currency');
 
         $transaction = $this->orderTransactionRepository->search($criteria, $context)->first();
 
         return $transaction instanceof OrderTransactionEntity ? $transaction : null;
+    }
+
+    /** @return array{0: string, 1: int, 2: string} */
+    private function validatedRequestParameters(Request $request, SalesChannelContext $salesChannelContext): array
+    {
+        $transactionId = trim((string) $request->query->get('transactionId', ''));
+        $expires = trim((string) $request->query->get('expires', ''));
+        $token = trim((string) $request->query->get('token', ''));
+
+        if (!ctype_digit($expires)) {
+            throw new NotFoundHttpException();
+        }
+
+        $expiresAt = (int) $expires;
+        if (!$this->returnTokenService->isValid(
+            $transactionId,
+            $salesChannelContext->getSalesChannelId(),
+            $expiresAt,
+            $token,
+        )) {
+            throw new NotFoundHttpException();
+        }
+
+        return [$transactionId, $expiresAt, $token];
     }
 
     private function displayStatus(string $status): string
@@ -159,5 +182,18 @@ class PaymentController extends StorefrontController
 
         $amountBtc = number_format($amountSats / 100_000_000, 8, '.', '');
         return 'bitcoin:' . rawurlencode($address) . '?amount=' . rawurlencode($amountBtc);
+    }
+
+    private function dateTime(mixed $value): ?DateTimeImmutable
+    {
+        if (!is_string($value) || trim($value) === '') {
+            return null;
+        }
+
+        try {
+            return new DateTimeImmutable($value);
+        } catch (Exception) {
+            return null;
+        }
     }
 }

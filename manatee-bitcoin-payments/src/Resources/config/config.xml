@@ -33,6 +33,12 @@
             <helpText lang="de-DE">Erforderlich für /manatee/payment/webhook.</helpText>
         </input-field>
 
+        <component name="manatee-api-test-button">
+            <name>apiConnectionTest</name>
+            <label>Test API connection</label>
+            <label lang="de-DE">API-Verbindung testen</label>
+        </component>
+
         <input-field type="int">
             <name>confirmationsRequired</name>
             <label>Confirmations Required</label>

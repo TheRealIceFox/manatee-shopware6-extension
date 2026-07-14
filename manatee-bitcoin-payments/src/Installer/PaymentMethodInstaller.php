@@ -2,6 +2,7 @@
 
 namespace ManateeBitcoinPayments\Installer;
 
+use Doctrine\DBAL\Connection;
 use ManateeBitcoinPayments\Payment\ManateeAsyncPaymentHandler;
 use ManateeBitcoinPayments\Service\ManateeCustomFields;
 use Shopware\Core\Framework\Context;
@@ -13,9 +14,12 @@ use Shopware\Core\System\CustomField\CustomFieldTypes;
 
 class PaymentMethodInstaller
 {
+    private const CUSTOM_FIELD_SET_ID = 'manatee_order_payment_review';
+
     public function __construct(
         private readonly EntityRepository $paymentMethodRepository,
-        private readonly EntityRepository $customFieldSetRepository
+        private readonly EntityRepository $customFieldSetRepository,
+        private readonly Connection $connection,
     ) {
     }
 
@@ -33,7 +37,6 @@ class PaymentMethodInstaller
             'technicalName' => 'manatee_bitcoin',
             'name' => 'Bitcoin',
             'description' => 'Pay with Bitcoin via Manatee.',
-            'active' => true,
             'translations' => [
                 'de-DE' => [
                     'name' => 'Bitcoin',
@@ -48,6 +51,8 @@ class PaymentMethodInstaller
 
         if ($id !== null) {
             $payload['id'] = $id;
+        } else {
+            $payload['active'] = true;
         }
 
         $this->paymentMethodRepository->upsert([$payload], $context);
@@ -57,7 +62,7 @@ class PaymentMethodInstaller
     {
         $this->customFieldSetRepository->upsert([
             [
-                'id' => Uuid::fromStringToHex('manatee_order_payment_review'),
+                'id' => Uuid::fromStringToHex(self::CUSTOM_FIELD_SET_ID),
                 'name' => 'manatee_order_payment_review',
                 'config' => [
                     'label' => [
@@ -148,6 +153,11 @@ class PaymentMethodInstaller
     public function uninstall(Context $context): void
     {
         $this->deactivate($context);
+        $this->customFieldSetRepository->delete([
+            ['id' => Uuid::fromStringToHex(self::CUSTOM_FIELD_SET_ID)],
+        ], $context);
+        $this->connection->executeStatement('DROP TABLE IF EXISTS `manatee_webhook_event`');
+        $this->connection->executeStatement('DROP TABLE IF EXISTS `manatee_payment_reference`');
     }
 
     private function setActive(bool $active, Context $context): void

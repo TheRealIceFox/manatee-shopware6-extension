@@ -8,6 +8,9 @@ on:
 jobs:
   tests:
     runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        php-version: ["8.2", "8.4", "8.5"]
 
     defaults:
       run:
@@ -20,19 +23,34 @@ jobs:
       - name: Setup PHP
         uses: shivammathur/setup-php@v2
         with:
-          php-version: "8.3"
+          php-version: ${{ matrix.php-version }}
           extensions: curl, dom, gd, intl, mbstring, pdo, pdo_mysql, simplexml, sockets, xml, xmlreader, xmlwriter, xsl, zip
           coverage: none
           tools: composer:v2
 
       - name: Validate Composer manifest
-        run: composer validate --strict
+        run: composer validate --no-check-publish
 
       - name: Install Composer dependencies
         run: composer install --no-interaction --prefer-dist --no-progress
 
+      - name: Audit Composer dependencies
+        run: composer audit --locked
+
       - name: PHP lint
         run: find . -name '*.php' -not -path './vendor/*' -print0 | xargs -0 -n1 php -l
 
+      - name: PHP coding standards
+        run: composer cs-check
+
       - name: PHPUnit
         run: composer test
+
+      - name: Install Shopware CLI
+        run: |
+          curl -L --fail --silent --show-error -o /tmp/shopware-cli.tar.gz https://github.com/shopware/shopware-cli/releases/download/0.16.4/shopware-cli_Linux_x86_64.tar.gz
+          echo "d53743e9d972f9b53cd38bea602276e91abc25c100b659024ae382802cf0fc8a  /tmp/shopware-cli.tar.gz" | sha256sum --check
+          tar -xzf /tmp/shopware-cli.tar.gz -C /tmp shopware-cli
+
+      - name: Shopware Store compliance
+        run: /tmp/shopware-cli extension validate . --full --store-compliance

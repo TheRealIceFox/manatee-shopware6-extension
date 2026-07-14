@@ -17,13 +17,68 @@ class ConfigServiceTest extends TestCase
         self::assertSame('https://api.example.test', $service->getApiBaseUrl());
     }
 
-    public function testInvalidApiBaseUrlFallsBackToDefault(): void
+    public function testInvalidApiBaseUrlIsRejected(): void
     {
         $service = new ConfigService($this->systemConfig([
             'ManateeBitcoinPayments.config.apiBaseUrl' => 'javascript:alert(1)',
         ]));
 
-        self::assertSame('https://api.manatee-api.io', $service->getApiBaseUrl());
+        $this->expectException(\RuntimeException::class);
+        $service->getApiBaseUrl();
+    }
+
+    public function testLiveApiBaseUrlMustUseHttps(): void
+    {
+        $service = new ConfigService($this->systemConfig([
+            'ManateeBitcoinPayments.config.apiBaseUrl' => 'http://api.example.test',
+            'ManateeBitcoinPayments.config.environmentMode' => 'live',
+        ]));
+
+        $this->expectException(\RuntimeException::class);
+        $service->getApiBaseUrl();
+    }
+
+    public function testTestApiBaseUrlAllowsLocalHttp(): void
+    {
+        $service = new ConfigService($this->systemConfig([
+            'ManateeBitcoinPayments.config.apiBaseUrl' => 'http://127.0.0.1:8080/',
+            'ManateeBitcoinPayments.config.environmentMode' => 'test',
+        ]));
+
+        self::assertSame('http://127.0.0.1:8080', $service->getApiBaseUrl());
+    }
+
+    public function testTestApiBaseUrlAllowsDockerHostHttp(): void
+    {
+        $service = new ConfigService($this->systemConfig([
+            'ManateeBitcoinPayments.config.apiBaseUrl' => 'http://host.docker.internal:8080/',
+            'ManateeBitcoinPayments.config.environmentMode' => 'test',
+        ]));
+
+        self::assertSame('http://host.docker.internal:8080', $service->getApiBaseUrl());
+    }
+
+    public function testLiveApiBaseUrlRejectsDockerHostHttp(): void
+    {
+        $service = new ConfigService($this->systemConfig([
+            'ManateeBitcoinPayments.config.apiBaseUrl' => 'http://host.docker.internal:8080',
+            'ManateeBitcoinPayments.config.environmentMode' => 'live',
+        ]));
+
+        $this->expectException(\RuntimeException::class);
+        $service->getApiBaseUrl();
+    }
+
+    public function testPaymentConfigurationRequiresWebhookSecret(): void
+    {
+        $service = new ConfigService($this->systemConfig([
+            'ManateeBitcoinPayments.config.apiBaseUrl' => 'https://api.example.test',
+            'ManateeBitcoinPayments.config.apiKey' => 'api-key',
+            'ManateeBitcoinPayments.config.environmentMode' => 'live',
+        ]));
+
+        $this->expectException(\RuntimeException::class);
+        $service->assertPaymentConfiguration();
     }
 
     public function testNumericConfigValuesAreClamped(): void

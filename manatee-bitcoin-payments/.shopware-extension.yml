@@ -1,0 +1,107 @@
+compatibility_date: 2026-07-14
+
+store:
+  availabilities:
+    - German
+    - International
+  default_locale: de_DE
+  localizations:
+    - de_DE
+    - en_GB
+  categories:
+    - Bezahlung
+  type: extension
+  icon: store/icon.png
+  automatic_bugfix_version_compatibility: true
+  meta_title:
+    de: Bitcoin-Zahlungen mit Manatee für Shopware 6
+    en: Bitcoin payments with Manatee for Shopware 6
+  meta_description:
+    de: Bitcoin-Zahlungen direkt im Shopware Checkout annehmen – mit QR-Code, signierten Webhooks und automatischer Statusaktualisierung über die Manatee API.
+    en: Accept Bitcoin in the Shopware checkout with QR instructions, signed webhooks and automatic transaction updates through the Manatee API.
+  description:
+    de: |
+      <p>Manatee Bitcoin Payments erweitert Shopware 6 um eine sichere Bitcoin-Zahlungsart. Nach der Bestellung sehen Kundinnen und Kunden eine klare Zahlungsanweisung mit Bitcoin-Adresse, Betrag, QR-Code, Ablaufzeit und aktuellem Bestätigungsstatus.</p>
+      <p>Das Plugin erstellt Zahlungen über die Manatee API und übernimmt Statusänderungen über signierte Webhooks. Erkannte und bestätigte Zahlungen werden automatisch auf die konfigurierten Shopware-Transaktionsstatus abgebildet. Signierte, zeitlich begrenzte Zahlungslinks schützen Bestell- und Adressdaten vor unbefugtem Zugriff.</p>
+      <p>API-Zugang, Webhook-Secret, Bestätigungsanzahl, Zahlungsfrist und Status-Mapping können pro Sales Channel konfiguriert werden. Eine integrierte Verbindungsprüfung erleichtert die Einrichtung. Für Diagnosezwecke schreibt das Plugin sensible Daten bereinigt in eine eigene rotierende Logdatei.</p>
+      <p>Voraussetzungen sind Shopware 6.7, ein Manatee-API-Zugang und ein öffentlich erreichbarer HTTPS-Shop für produktive Webhooks.</p>
+    en: |
+      <p>Manatee Bitcoin Payments adds a secure Bitcoin payment method to Shopware 6. After checkout, customers receive clear payment instructions containing the Bitcoin address, amount, QR code, expiry time and live confirmation status.</p>
+      <p>The plugin creates payments through the Manatee API and processes status changes through signed webhooks. Detected and confirmed payments are mapped automatically to the configured Shopware transaction states. Signed, time-limited payment links protect order and address data from unauthorized access.</p>
+      <p>API credentials, webhook secret, confirmation count, payment expiry and state mapping can be configured per sales channel. A built-in connection test simplifies setup. For diagnostics, the plugin writes redacted information to a dedicated rotating log file.</p>
+      <p>Requirements are Shopware 6.7, Manatee API credentials and a publicly reachable HTTPS shop for production webhooks.</p>
+  installation_manual:
+    de: |
+      <ol><li>Erweiterung installieren und aktivieren.</li><li>Unter Einstellungen &gt; Erweiterungen die API-URL, den API-Key und das Webhook-Secret speichern.</li><li>Mit „Gespeicherte API-Konfiguration testen“ die Verbindung prüfen.</li><li>Die Zahlungsart „Bitcoin“ dem gewünschten Sales Channel zuweisen und aktivieren.</li><li>Eine Testbestellung durchführen und den Webhook-Empfang prüfen.</li></ol>
+    en: |
+      <ol><li>Install and activate the extension.</li><li>Save the API URL, API key and webhook secret in the extension settings.</li><li>Verify the connection with “Test saved API configuration”.</li><li>Assign and activate the “Bitcoin” payment method for the required sales channel.</li><li>Place a test order and verify webhook delivery.</li></ol>
+  tags:
+    de:
+      - Bitcoin
+      - Zahlung
+      - Kryptowährung
+      - Manatee
+    en:
+      - Bitcoin
+      - payment
+      - cryptocurrency
+      - Manatee
+  highlights:
+    de:
+      - Bitcoin-Zahlungsanweisungen mit QR-Code
+      - Signierte, replay-geschützte Webhooks
+      - Automatisches Shopware-Status-Mapping
+      - Konfiguration pro Sales Channel
+    en:
+      - Bitcoin payment instructions with QR code
+      - Signed webhooks with replay protection
+      - Automatic Shopware state mapping
+      - Per-sales-channel configuration
+  features:
+    de:
+      - API-Verbindungstest in der Administration
+      - Signierte und zeitlich begrenzte Zahlungslinks
+      - Idempotente Zahlungserstellung
+      - Eigene rotierende und bereinigte Logdatei
+      - Sicheres Uninstall-Cleanup
+    en:
+      - Administration API connection test
+      - Signed and time-limited payment links
+      - Idempotent payment creation
+      - Dedicated rotating and redacted log file
+      - Safe uninstall cleanup
+  faq:
+    de:
+      - question: Benötige ich einen Manatee-API-Zugang?
+        answer: Ja. API-Key und Webhook-Secret werden für die Zahlungsabwicklung benötigt.
+        position: 1
+      - question: Werden Wechselkurse in Shopware gepflegt?
+        answer: Nein. Shopware übermittelt Betrag und Währung; die Umrechnung erfolgt über die Manatee API.
+        position: 2
+    en:
+      - question: Do I need Manatee API credentials?
+        answer: Yes. An API key and webhook secret are required to process payments.
+        position: 1
+      - question: Are exchange rates managed in Shopware?
+        answer: No. Shopware sends the amount and currency; conversion is handled by the Manatee API.
+        position: 2
+
+build:
+  shopwareVersionConstraint: "~6.7.0"
+  zip:
+    composer:
+      enabled: false
+    assets:
+      enabled: false
+    pack:
+      excludes:
+        paths:
+          - .phpunit.cache
+          - composer.lock
+          - phpunit.xml.dist
+          - tests
+          - vendor
+
+validation:
+  store_compliance: true
+  php_version: "8.2"

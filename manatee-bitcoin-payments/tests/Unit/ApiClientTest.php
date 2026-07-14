@@ -66,6 +66,33 @@ class ApiClientTest extends TestCase
             ->createPaymentIntent(['amount_sats' => 10000], 'idem-42');
     }
 
+    public function testConnectionUsesProvidedCredentialsAndListEndpoint(): void
+    {
+        $requests = [];
+        $httpClient = new MockHttpClient(function (string $method, string $url, array $options) use (&$requests): MockResponse {
+            $requests[] = compact('method', 'url', 'options');
+
+            return new MockResponse('{"data":[]}', ['http_code' => 200]);
+        });
+
+        $client = new ApiClient($this->configService(), $this->createMock(Logger::class), $httpClient);
+        $client->testConnection('https://credentials.example.test/', 'saved-secret');
+
+        self::assertSame('GET', $requests[0]['method']);
+        $url = parse_url($requests[0]['url']);
+        self::assertIsArray($url);
+        self::assertSame('https', $url['scheme']);
+        self::assertSame('credentials.example.test', $url['host']);
+        self::assertSame('/v1/btc/payments', $url['path']);
+        parse_str($url['query'], $query);
+        self::assertSame('1', $query['limit']);
+        self::assertSame(60, (int) $query['to'] - (int) $query['from']);
+        self::assertSame(
+            'Authorization: Bearer saved-secret',
+            $requests[0]['options']['normalized_headers']['authorization'][0],
+        );
+    }
+
     public function testHttpErrorsAreLoggedWithEndpointStatusAndRedactedPreview(): void
     {
         $logger = $this->createMock(Logger::class);
@@ -76,7 +103,7 @@ class ApiClientTest extends TestCase
                     && $context['status_code'] === 500
                     && $context['body_preview'] === 'Authorization: Bearer ***'
                     && strlen($context['body_preview']) <= 500;
-            })
+            }),
         );
         $logger->expects(self::once())->method('redact')->with(self::callback(static function (string $preview): bool {
             return str_starts_with($preview, 'Authorization: Bearer secret-token')

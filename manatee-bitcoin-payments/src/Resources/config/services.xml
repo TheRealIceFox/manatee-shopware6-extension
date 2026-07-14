@@ -3,13 +3,29 @@
            xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
            xsi:schemaLocation="http://symfony.com/schema/dic/services https://symfony.com/schema/dic/services/services-1.0.xsd">
     <services>
+        <service id="ManateeBitcoinPayments.log_handler" class="Monolog\Handler\RotatingFileHandler">
+            <argument>%kernel.logs_dir%/manatee_bitcoin_payments.log</argument>
+            <argument>30</argument>
+        </service>
+
+        <service id="ManateeBitcoinPayments.monolog" class="Monolog\Logger">
+            <argument>manatee_bitcoin_payments</argument>
+            <call method="pushHandler">
+                <argument type="service" id="ManateeBitcoinPayments.log_handler"/>
+            </call>
+        </service>
+
         <service id="ManateeBitcoinPayments\Service\ConfigService">
             <argument type="service" id="Shopware\Core\System\SystemConfig\SystemConfigService"/>
         </service>
 
         <service id="ManateeBitcoinPayments\Service\Logger">
-            <argument type="service" id="logger"/>
+            <argument type="service" id="ManateeBitcoinPayments.monolog"/>
             <argument type="service" id="ManateeBitcoinPayments\Service\ConfigService"/>
+        </service>
+
+        <service id="ManateeBitcoinPayments\Service\ReturnTokenService">
+            <argument>%kernel.secret%</argument>
         </service>
 
         <service id="ManateeBitcoinPayments\Service\ApiClient">
@@ -20,6 +36,11 @@
 
         <service id="ManateeBitcoinPayments\Service\PaymentIntentPersister">
             <argument type="service" id="order_transaction.repository"/>
+            <argument type="service" id="Doctrine\DBAL\Connection"/>
+        </service>
+
+        <service id="ManateeBitcoinPayments\Service\WebhookEventStore">
+            <argument type="service" id="Doctrine\DBAL\Connection"/>
         </service>
 
         <service id="ManateeBitcoinPayments\Service\PaymentStateService">
@@ -36,28 +57,37 @@
         <service id="ManateeBitcoinPayments\Installer\PaymentMethodInstaller" public="true">
             <argument type="service" id="payment_method.repository"/>
             <argument type="service" id="custom_field_set.repository"/>
+            <argument type="service" id="Doctrine\DBAL\Connection"/>
         </service>
 
         <service id="ManateeBitcoinPayments\Payment\ManateeAsyncPaymentHandler">
-            <tag name="shopware.payment.method.async"/>
+            <tag name="shopware.payment.method"/>
             <argument type="service" id="ManateeBitcoinPayments\Service\ConfigService"/>
             <argument type="service" id="ManateeBitcoinPayments\Service\ApiClient"/>
             <argument type="service" id="ManateeBitcoinPayments\Service\PaymentIntentPersister"/>
             <argument type="service" id="ManateeBitcoinPayments\Service\PaymentStateService"/>
+            <argument type="service" id="order_transaction.repository"/>
+            <argument type="service" id="ManateeBitcoinPayments\Service\ReturnTokenService"/>
             <argument type="service" id="router"/>
             <argument type="service" id="ManateeBitcoinPayments\Service\Logger"/>
         </service>
 
         <service id="ManateeBitcoinPayments\Controller\PaymentController" public="true">
             <tag name="controller.service_arguments"/>
-            <argument type="service" id="ManateeBitcoinPayments\Service\ApiClient"/>
             <argument type="service" id="ManateeBitcoinPayments\Service\PaymentIntentPersister"/>
-            <argument type="service" id="ManateeBitcoinPayments\Service\PaymentStateService"/>
             <argument type="service" id="order_transaction.repository"/>
             <argument type="service" id="router"/>
+            <argument type="service" id="ManateeBitcoinPayments\Service\ReturnTokenService"/>
             <call method="setContainer">
                 <argument type="service" id="service_container"/>
             </call>
+        </service>
+
+        <service id="ManateeBitcoinPayments\Controller\ApiConnectionController" public="true">
+            <tag name="controller.service_arguments"/>
+            <argument type="service" id="ManateeBitcoinPayments\Service\ApiClient"/>
+            <argument type="service" id="ManateeBitcoinPayments\Service\ConfigService"/>
+            <argument type="service" id="ManateeBitcoinPayments\Service\Logger"/>
         </service>
 
         <service id="ManateeBitcoinPayments\Controller\WebhookController" public="true">
@@ -67,7 +97,7 @@
             <argument type="service" id="ManateeBitcoinPayments\Service\PaymentIntentPersister"/>
             <argument type="service" id="ManateeBitcoinPayments\Service\PaymentStateService"/>
             <argument type="service" id="order_transaction.repository"/>
-            <argument type="service" id="cache.app"/>
+            <argument type="service" id="ManateeBitcoinPayments\Service\WebhookEventStore"/>
             <argument type="service" id="ManateeBitcoinPayments\Service\Logger"/>
             <call method="setContainer">
                 <argument type="service" id="service_container"/>

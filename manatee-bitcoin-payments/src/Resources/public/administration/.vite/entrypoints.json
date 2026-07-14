@@ -1,0 +1,23 @@
+{
+  "base": "/bundles/manateebitcoinpayments/administration/",
+  "entryPoints": {
+    "manatee-bitcoin-payments": {
+      "css": [],
+      "dynamic": [],
+      "js": [
+        "/bundles/manateebitcoinpayments/administration/assets/manatee-bitcoin-payments-DDwr31Db.js"
+      ],
+      "legacy": false,
+      "preload": []
+    }
+  },
+  "legacy": false,
+  "metadatas": {},
+  "version": [
+    "7.1.0",
+    7,
+    1,
+    0
+  ],
+  "viteServer": null
+}

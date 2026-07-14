@@ -25,7 +25,7 @@ class PaymentMethodSubscriber implements EventSubscriberInterface
         private readonly PaymentIntentPersister $persister,
         private readonly EntityRepository $orderTransactionRepository,
         private readonly EntityRepository $orderRepository,
-        private readonly Logger $logger
+        private readonly Logger $logger,
     ) {
     }
 
@@ -70,7 +70,8 @@ class PaymentMethodSubscriber implements EventSubscriberInterface
             ->addFilter(new EqualsFilter('orderId', $orderId));
 
         $transactions = [];
-        foreach ($this->orderTransactionRepository->search($criteria, $context)->getEntities() as $transaction) {
+        $result = $this->orderTransactionRepository->search($criteria, $context);
+        foreach ($result->getEntities() as $transaction) {
             if (!$transaction instanceof OrderTransactionEntity) {
                 continue;
             }
@@ -162,7 +163,7 @@ class PaymentMethodSubscriber implements EventSubscriberInterface
 
         $order = $transaction->getOrder();
         $orderId = $transaction->getOrderId();
-        if ($orderId === null || $orderId === '') {
+        if ($orderId === '') {
             $orderId = $order instanceof OrderEntity ? $order->getUniqueIdentifier() : '';
         }
 
@@ -177,7 +178,7 @@ class PaymentMethodSubscriber implements EventSubscriberInterface
         $customFields[ManateeCustomFields::ORDER_MANUAL_REVIEW_PAYMENT_STATUS] = $status;
         $customFields[ManateeCustomFields::ORDER_MANUAL_REVIEW_MESSAGE] = sprintf(
             'Order was cancelled after Manatee payment status "%s". Do not refund or fulfil automatically; review the payment manually.',
-            $status
+            $status,
         );
 
         $this->orderRepository->update([
@@ -190,18 +191,17 @@ class PaymentMethodSubscriber implements EventSubscriberInterface
 
     private function transactionId(OrderTransactionEntity $transaction): string
     {
-        $id = $transaction->getUniqueIdentifier();
-        return is_string($id) ? $id : '';
+        return $transaction->getUniqueIdentifier();
     }
 
     private function salesChannelId(OrderTransactionEntity $transaction): ?string
     {
         $order = $transaction->getOrder();
-        if ($order === null || !method_exists($order, 'getSalesChannelId')) {
+        if ($order === null) {
             return null;
         }
 
         $salesChannelId = $order->getSalesChannelId();
-        return is_string($salesChannelId) && $salesChannelId !== '' ? $salesChannelId : null;
+        return $salesChannelId !== '' ? $salesChannelId : null;
     }
 }

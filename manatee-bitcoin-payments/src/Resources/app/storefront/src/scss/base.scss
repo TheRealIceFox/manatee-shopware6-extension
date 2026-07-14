@@ -1,0 +1,84 @@
+.manatee-status-line {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.625rem;
+    margin-bottom: 1rem;
+}
+
+.manatee-status-indicator {
+    width: 0.55rem;
+    height: 0.55rem;
+    border-radius: 999px;
+    flex: 0 0 auto;
+    animation: manatee-status-pulse 2.4s ease-in-out infinite;
+
+    &-confirmed,
+    &-failed,
+    &-cancelled {
+        width: 0.9rem;
+        height: 1rem;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        align-self: center;
+        background: transparent;
+        border-radius: 0;
+        box-shadow: none;
+        animation: none;
+        transform: translateY(-0.08rem);
+    }
+
+    &-pending,
+    &-expired {
+        background: #ffc107;
+        box-shadow: 0 0 0 0.2rem rgba(255, 193, 7, 0.16);
+    }
+
+    &-detected {
+        background: #0d6efd;
+        box-shadow: 0 0 0 0.2rem rgba(13, 110, 253, 0.12);
+    }
+
+    &-confirmed {
+        color: #198754;
+
+        &::before {
+            content: "\2713";
+            display: block;
+            font-size: 0.9rem;
+            font-weight: 700;
+            line-height: 1;
+        }
+    }
+
+    &-failed,
+    &-cancelled {
+        color: #dc3545;
+
+        &::before {
+            content: "\00d7";
+            display: block;
+            font-size: 1rem;
+            font-weight: 700;
+            line-height: 1;
+        }
+    }
+}
+
+@keyframes manatee-status-pulse {
+    0%, 100% {
+        opacity: 0.55;
+        transform: scale(0.92);
+    }
+
+    50% {
+        opacity: 1;
+        transform: scale(1.08);
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .manatee-status-indicator {
+        animation: none;
+    }
+}

@@ -3,7 +3,6 @@
 namespace ManateeBitcoinPayments;
 
 use ManateeBitcoinPayments\Installer\PaymentMethodInstaller;
-use Shopware\Core\Framework\Context;
 use Shopware\Core\Framework\Plugin;
 use Shopware\Core\Framework\Plugin\Context\ActivateContext;
 use Shopware\Core\Framework\Plugin\Context\DeactivateContext;
@@ -13,28 +12,33 @@ use Shopware\Core\Framework\Plugin\Context\UpdateContext;
 
 class ManateeBitcoinPayments extends Plugin
 {
+    public function executeComposerCommands(): bool
+    {
+        return true;
+    }
+
     public function install(InstallContext $installContext): void
     {
         parent::install($installContext);
-        $this->getInstaller()->install(Context::createDefaultContext());
+        $this->getInstaller()->install($installContext->getContext());
     }
 
     public function update(UpdateContext $updateContext): void
     {
         parent::update($updateContext);
-        $this->getInstaller()->install(Context::createDefaultContext());
+        $this->getInstaller()->install($updateContext->getContext());
     }
 
     public function activate(ActivateContext $activateContext): void
     {
         parent::activate($activateContext);
-        $this->getInstaller()->activate(Context::createDefaultContext());
+        $this->getInstaller()->activate($activateContext->getContext());
     }
 
     public function deactivate(DeactivateContext $deactivateContext): void
     {
         parent::deactivate($deactivateContext);
-        $this->getInstaller()->deactivate(Context::createDefaultContext());
+        $this->getInstaller()->deactivate($deactivateContext->getContext());
     }
 
     public function uninstall(UninstallContext $uninstallContext): void
@@ -45,14 +49,15 @@ class ManateeBitcoinPayments extends Plugin
             return;
         }
 
-        $this->getInstaller()->uninstall(Context::createDefaultContext());
+        $this->getInstaller()->uninstall($uninstallContext->getContext());
     }
 
     private function getInstaller(): PaymentMethodInstaller
     {
         return new PaymentMethodInstaller(
             $this->container->get('payment_method.repository'),
-            $this->container->get('custom_field_set.repository')
+            $this->container->get('custom_field_set.repository'),
+            $this->container->get('Doctrine\DBAL\Connection'),
         );
     }
 }

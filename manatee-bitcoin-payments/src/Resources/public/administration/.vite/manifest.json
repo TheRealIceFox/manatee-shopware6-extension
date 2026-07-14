@@ -1,0 +1,8 @@
+{
+  "main.js": {
+    "file": "assets/manatee-bitcoin-payments-DDwr31Db.js",
+    "name": "manatee-bitcoin-payments",
+    "src": "main.js",
+    "isEntry": true
+  }
+}

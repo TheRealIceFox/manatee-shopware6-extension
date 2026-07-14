@@ -31,16 +31,8 @@ class WebhookValidator
         $rawBody = $request->getContent();
         $timestamp = trim((string) $request->headers->get('X-Manatee-Timestamp', ''));
         $signature = trim((string) $request->headers->get('X-Manatee-Signature', ''));
-        $signaturePayload = $rawBody;
-
-        if ($signature !== '' || $timestamp !== '') {
-            if (!$this->isValidTimestamp($timestamp)) {
-                throw new RuntimeException('invalid_signature');
-            }
-
-            $signaturePayload = $timestamp . '.' . $rawBody;
-        } else {
-            $signature = trim((string) $request->headers->get('X-Signature', ''));
+        if (!$this->isValidTimestamp($timestamp)) {
+            throw new RuntimeException('invalid_signature');
         }
 
         if ($signature === '' || !str_starts_with($signature, 'sha256=')) {
@@ -52,7 +44,7 @@ class WebhookValidator
             throw new RuntimeException('invalid_signature');
         }
 
-        $expected = hash_hmac('sha256', $signaturePayload, $webhookSecret);
+        $expected = hash_hmac('sha256', $timestamp . '.' . $rawBody, $webhookSecret);
         if (!hash_equals($expected, $provided)) {
             throw new RuntimeException('invalid_signature');
         }
@@ -63,12 +55,21 @@ class WebhookValidator
         }
 
         $eventId = trim((string) ($request->headers->get('X-Manatee-Event-Id') ?: $request->headers->get('X-Event-ID', '')));
-        $type = trim((string) ($request->headers->get('X-Manatee-Event-Type') ?: $request->headers->get('X-Event-Type', '')));
-        $type = $type !== '' ? $type : (isset($event['type']) ? trim((string) $event['type']) : '');
+        $type = isset($event['type']) ? trim((string) $event['type']) : '';
+        $headerType = trim((string) ($request->headers->get('X-Manatee-Event-Type') ?: $request->headers->get('X-Event-Type', '')));
         $data = isset($event['data']) && is_array($event['data']) ? $event['data'] : [];
         $paymentId = isset($data['payment_id']) ? trim((string) $data['payment_id']) : '';
 
-        if ($eventId === '' || $type === '' || $paymentId === '') {
+        if (($event['version'] ?? null) !== '1'
+            || $eventId === ''
+            || strlen($eventId) > 255
+            || preg_match('/\A[A-Za-z0-9._:-]+\z/D', $eventId) !== 1
+            || $type === ''
+            || $paymentId === ''
+            || strlen($paymentId) > 255
+            || preg_match('/\A[A-Za-z0-9._:-]+\z/D', $paymentId) !== 1
+            || ($headerType !== '' && !hash_equals($type, $headerType))
+        ) {
             throw new RuntimeException('invalid_payload');
         }
 

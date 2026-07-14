@@ -32,12 +32,6 @@
         </default>
     </route>
 
-    <route id="frontend.manatee.payment.cancel" path="/manatee/payment/cancel" methods="GET">
-        <default key="_controller">ManateeBitcoinPayments\Controller\PaymentController::cancel</default>
-        <default key="_routeScope">
-            <list>
-                <string>storefront</string>
-            </list>
-        </default>
-    </route>
+    <import resource="../../Controller/ApiConnectionController.php" type="attribute" />
+
 </routes>

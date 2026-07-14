@@ -21,16 +21,37 @@ class WebhookValidatorTest extends TestCase
         self::assertFalse($event['ignored']);
     }
 
-    public function testHeaderEventTypeTakesPrecedenceOverPayloadType(): void
+    public function testHeaderEventTypeMustMatchSignedPayloadType(): void
     {
         $validator = new WebhookValidator($this->createMock(Logger::class));
         $body = '{"version":"1","type":"payment.refunded","data":{"payment_id":"pay_1"}}';
         $request = $this->signedRequest($body, 'secret', 'payment.confirmed');
 
+        $this->expectExceptionMessage('invalid_payload');
+        $validator->validate($request, 'secret');
+    }
+
+    public function testEventTypeIsReadFromSignedPayloadWhenHeaderIsMissing(): void
+    {
+        $validator = new WebhookValidator($this->createMock(Logger::class));
+        $body = '{"version":"1","type":"payment.detected","data":{"payment_id":"pay_1"}}';
+        $request = $this->signedRequest($body, 'secret');
+        $request->headers->remove('X-Manatee-Event-Type');
+
         $event = $validator->validate($request, 'secret');
 
-        self::assertSame('payment.confirmed', $event['type']);
-        self::assertFalse($event['ignored']);
+        self::assertSame('payment.detected', $event['type']);
+    }
+
+    public function testUnsupportedPayloadVersionIsRejected(): void
+    {
+        $validator = new WebhookValidator($this->createMock(Logger::class));
+
+        $this->expectExceptionMessage('invalid_payload');
+        $validator->validate(
+            $this->signedRequest('{"version":"2","type":"payment.detected","data":{"payment_id":"pay_1"}}', 'secret'),
+            'secret',
+        );
     }
 
     public function testRawBodyMustMatchSignatureExactly(): void
@@ -104,6 +125,19 @@ class WebhookValidatorTest extends TestCase
 
         $this->expectExceptionMessage('invalid_signature');
         $validator->validate($this->signedRequest($body, 'secret', null, (string) (time() - 600)), 'secret');
+    }
+
+    public function testLegacySignatureWithoutTimestampIsRejected(): void
+    {
+        $validator = new WebhookValidator($this->createMock(Logger::class));
+        $body = '{"version":"1","type":"payment.detected","data":{"payment_id":"pay_1"}}';
+        $request = Request::create('/manatee/payment/webhook', 'POST', [], [], [], [], $body);
+        $request->headers->set('X-Manatee-Event-Id', 'evt_1');
+        $request->headers->set('X-Manatee-Event-Type', 'payment.detected');
+        $request->headers->set('X-Signature', 'sha256=' . hash_hmac('sha256', $body, 'secret'));
+
+        $this->expectExceptionMessage('invalid_signature');
+        $validator->validate($request, 'secret');
     }
 
     private function signedRequest(string $body, string $secret, ?string $eventType = null, ?string $timestamp = null): Request

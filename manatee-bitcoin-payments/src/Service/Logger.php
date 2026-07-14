@@ -20,7 +20,7 @@ class Logger
 
     public function __construct(
         private readonly LoggerInterface $logger,
-        private readonly ConfigService $configService
+        private readonly ConfigService $configService,
     ) {
     }
 

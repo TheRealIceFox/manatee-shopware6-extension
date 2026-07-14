@@ -19,7 +19,7 @@ The Shopware plugin itself lives in `manatee-bitcoin-payments/`. Repository-leve
 
 ## Compatibility
 
-The extension targets Shopware 6.5+ and 6.6+ with PHP 8.1 or newer. The current test environment runs on PHP 8.3.
+The extension targets Shopware 6.7 with PHP 8.2 through PHP 8.5. It uses Shopware's current `AbstractPaymentHandler` API.
 
 The payment integration uses Shopware's async payment flow. Customers are redirected to a plugin-provided instruction page because the current Manatee API returns a Bitcoin address and amount rather than a hosted checkout URL.
 
@@ -30,10 +30,10 @@ Checkout flow:
 1. The customer selects Bitcoin.
 2. `ManateeAsyncPaymentHandler::pay()` creates a Bitcoin payment through `POST /v1/btc/payments`.
 3. Payment metadata is stored on `order_transaction.customFields`.
-4. The transaction is moved to `in_progress` where Shopware allows the transition.
-5. The customer is redirected to a Shopware payment instruction page with address, amount, and expiry.
-6. `finalize()` remains defensive for Shopware async return handling.
-7. Webhooks are the authoritative asynchronous update path.
+4. The transaction is moved to `in_progress` using Shopware's `process` transition.
+5. The customer is redirected through a signed, time-limited URL to a payment instruction page with address, amount, QR code, and expiry.
+6. The page polls a signed status endpoint and redirects confirmed payments to Shopware's own signed finalize URL.
+7. Signed webhooks remain the authoritative asynchronous update path.
 
 The plugin sends the Shopware order total as `fiat_amount` and `fiat_currency`, matching the WooCommerce integration. Fiat-to-satoshi conversion happens server-side in the Manatee API, so merchants do not configure exchange rates inside Shopware.
 
@@ -68,6 +68,8 @@ Configure the plugin in Shopware Admin:
 * Environment Mode
 * Transaction states for detected, confirmed, expired, and failed payments
 
+After saving the configuration, use **Test saved API configuration** to verify the API URL and credentials against the authenticated payments endpoint.
+
 Webhook URL:
 
 ```text
@@ -93,7 +95,7 @@ Required headers:
 
 The HMAC SHA256 signature is verified over `X-Manatee-Timestamp + "." + raw request body` with the configured webhook secret. Requests outside a five-minute timestamp window are rejected. Empty webhook secrets are never accepted.
 
-The plugin still accepts the legacy `X-Event-ID`, `X-Event-Type`, and `X-Signature` headers as a compatibility fallback.
+Legacy signatures without `X-Manatee-Timestamp` are rejected to prevent replay attacks. Legacy event ID and event type header names remain accepted, but the signature must use the current timestamped Manatee headers.
 
 Webhook behavior:
 
@@ -103,6 +105,7 @@ Webhook behavior:
 * Duplicate event ID: `200 duplicate`
 * Transaction not found: `404`
 * Payment intent mismatch: `409`
+* Sales channel mismatch: `409`
 * Processed event: `200 processed`
 
 ## State Mapping
@@ -120,7 +123,7 @@ Already paid transactions are never reset by `expired`, `failed`, or `cancelled`
 
 If a transaction is already `cancelled` or `failed` and a later `confirmed` event arrives, the plugin updates Manatee metadata and logs a manual-review warning. It intentionally does not mark the transaction paid, so no automatic fulfillment is triggered.
 
-The MVP state service can directly trigger Shopware transitions for `in_progress`, `paid`, `cancelled`, and `failed`. Other valid configured Shopware state names are accepted by configuration validation but logged as debug-only no-ops until a dedicated transition strategy is added.
+The state service directly triggers Shopware transitions for `in_progress`, `paid`, `cancelled`, and `failed`. Transition failures are logged as errors and propagated, so a webhook is retried instead of incorrectly receiving a successful response.
 
 ## Local Development
 
@@ -195,7 +198,7 @@ cd /path/to/shopware
 vendor/bin/phpunit -c custom/plugins/manatee-bitcoin-payments/phpunit.xml.dist
 ```
 
-The PHPUnit suite covers the current `/v1/btc/payments` API contract, sales-channel-aware config normalization, recursive log redaction, timestamped webhook signature validation, unknown event handling, and conservative transaction state transitions.
+The PHPUnit suite covers the current `/v1/btc/payments` API contract and connection test, sales-channel-aware config normalization, signed return tokens, Shopware 6.7 payment-handler compatibility, recursive log redaction, timestamped webhook validation, unknown event handling, and conservative transaction state transitions.
 
 ## CI
 
@@ -203,17 +206,25 @@ Gitea Actions are configured in `.gitea/workflows/tests.yml` and run on every pu
 
 The workflow performs:
 
-* PHP 8.3 setup with required Shopware extensions
+* PHP 8.2 and PHP 8.4 with required Shopware extensions
 * Composer validation
 * Composer dependency installation
+* Composer security audit
 * PHP syntax linting
 * PHPUnit
+* Full Shopware CLI validation including Store compliance, PHPStan, ESLint, and Stylelint
 
 ## Packaging
 
 The Shopware plugin package should contain `manatee-bitcoin-payments/` as the plugin directory. Do not package this repository root as the extension itself.
 
-Do not include development-only artifacts such as:
+Store metadata and clean-package exclusions live in `.shopware-extension.yml`. Build a submission archive from the plugin directory with:
+
+```sh
+shopware-cli extension zip .
+```
+
+Shopware installs the plugin's production Composer dependencies into the root project during plugin installation and update. Do not include development-only artifacts such as:
 
 * `vendor/`
 * `.phpunit.cache/`
@@ -225,6 +236,6 @@ Do not include development-only artifacts such as:
 * Add a Shopware App variant.
 * Add refunds.
 * Add partial and overpayment handling.
-* Improve multi-Sales-Channel specific configuration discovery for webhooks.
 * Add richer Admin UI for payment details.
 * Add full Shopware kernel integration tests.
+* Capture German and English Store screenshots in a representative Shopware installation.

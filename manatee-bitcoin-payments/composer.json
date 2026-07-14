@@ -2,16 +2,25 @@
   "name": "manatee/shopware6-bitcoin-payments",
   "description": "Shopware 6 payment plugin for the Manatee Bitcoin Payment API.",
   "type": "shopware-platform-plugin",
+  "version": "1.0.0",
   "license": "MIT",
+  "homepage": "https://manatee-api.io",
+  "authors": [
+    {
+      "name": "Manatee",
+      "homepage": "https://manatee-api.io",
+      "role": "Manufacturer"
+    }
+  ],
   "require": {
-    "php": ">=8.1",
-    "ext-gd": "*",
-    "ext-pdo_mysql": "*",
-    "shopware/core": "^6.5 || ^6.6",
-    "shopware/storefront": "^6.5 || ^6.6",
-    "symfony/http-client": "^6.0 || ^7.0"
+    "chillerlan/php-qrcode": "^5.0",
+    "php": ">=8.2 <8.6",
+    "shopware/core": "~6.7.0",
+    "shopware/storefront": "~6.7.0",
+    "symfony/http-client": "^7.2"
   },
   "require-dev": {
+    "ext-gd": "*",
     "phpunit/phpunit": "^10.0 || ^11.0",
     "friendsofphp/php-cs-fixer": "^3.0"
   },
@@ -30,6 +39,18 @@
     "label": {
       "de-DE": "Manatee Bitcoin Payments",
       "en-GB": "Manatee Bitcoin Payments"
+    },
+    "description": {
+      "de-DE": "Akzeptiere Bitcoin-Zahlungen in Shopware über die Manatee API – mit QR-Zahlungsanweisungen, sicheren Webhooks und automatischen Transaktionsstatus-Updates.",
+      "en-GB": "Accept Bitcoin payments in Shopware through the Manatee API, with QR payment instructions, secure signed webhooks and automatic transaction status updates."
+    },
+    "manufacturerLink": {
+      "de-DE": "https://manatee-api.io",
+      "en-GB": "https://manatee-api.io"
+    },
+    "supportLink": {
+      "de-DE": "https://manatee-api.io/docs/",
+      "en-GB": "https://manatee-api.io/docs/"
     }
   },
   "scripts": {
@@ -37,7 +58,8 @@
       "@php -r \"if (!is_file('vendor/bin/phpunit')) { fwrite(STDERR, 'PHPUnit is not installed. Run composer install in this plugin, or run vendor/bin/phpunit -c custom/plugins/manatee-bitcoin-payments/phpunit.xml.dist from your Shopware project root.' . PHP_EOL); exit(1); }\"",
       "@php vendor/bin/phpunit"
     ],
-    "cs-fix": "php-cs-fixer fix"
+    "cs-check": "php-cs-fixer fix --dry-run --diff --sequential --using-cache=no",
+    "cs-fix": "php-cs-fixer fix --sequential --using-cache=no"
   },
   "config": {
     "allow-plugins": {

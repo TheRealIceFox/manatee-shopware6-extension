@@ -11,7 +11,7 @@ class ApiClient
     public function __construct(
         private readonly ConfigService $configService,
         private readonly Logger $logger,
-        private readonly HttpClientInterface $httpClient
+        private readonly HttpClientInterface $httpClient,
     ) {
     }
 
@@ -52,10 +52,45 @@ class ApiClient
         ], $salesChannelId);
     }
 
+    public function testConnection(string $apiBaseUrl, string $apiKey, bool $allowLocalHttp = false): void
+    {
+        $apiBaseUrl = ConfigService::normalizeApiBaseUrl($apiBaseUrl, $allowLocalHttp);
+        $apiKey = trim($apiKey);
+
+        if ($apiKey === '') {
+            throw new RuntimeException('Manatee API key is not configured.');
+        }
+
+        $to = time();
+        $query = http_build_query([
+            'from' => $to - 60,
+            'to' => $to,
+            'limit' => 1,
+        ], '', '&', PHP_QUERY_RFC3986);
+
+        $this->requestWithCredentials(
+            'GET',
+            '/v1/btc/payments?' . $query,
+            ['headers' => ['Authorization' => 'Bearer ' . $apiKey]],
+            $apiBaseUrl,
+            $apiKey,
+        );
+    }
+
     private function request(string $method, string $endpointPath, array $options, ?string $salesChannelId): array
     {
         $baseUrl = $this->configService->getApiBaseUrl($salesChannelId);
-        if ($baseUrl === '' || $this->configService->getApiKey($salesChannelId) === '') {
+        $apiKey = $this->configService->getApiKey($salesChannelId);
+        if ($baseUrl === '' || $apiKey === '') {
+            throw new RuntimeException('Manatee API is not configured.');
+        }
+
+        return $this->requestWithCredentials($method, $endpointPath, $options, $baseUrl, $apiKey);
+    }
+
+    private function requestWithCredentials(string $method, string $endpointPath, array $options, string $baseUrl, string $apiKey): array
+    {
+        if ($baseUrl === '' || $apiKey === '') {
             throw new RuntimeException('Manatee API is not configured.');
         }
 

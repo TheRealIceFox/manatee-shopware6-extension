@@ -2,6 +2,7 @@
 
 namespace ManateeBitcoinPayments\Service;
 
+use RuntimeException;
 use Shopware\Core\Checkout\Order\Aggregate\OrderTransaction\OrderTransactionStates;
 use Shopware\Core\Framework\Context;
 use Shopware\Core\Framework\DataAbstractionLayer\EntityRepository;
@@ -17,13 +18,22 @@ class PaymentStateService
         private readonly StateMachineRegistry $stateMachineRegistry,
         private readonly EntityRepository $orderTransactionRepository,
         private readonly ConfigService $configService,
-        private readonly Logger $logger
+        private readonly Logger $logger,
     ) {
     }
 
     public function markInProgress(string $transactionId, Context $context): void
     {
-        $this->transition($transactionId, StateMachineTransitionActions::ACTION_DO_PAY, $context);
+        if ($this->hasState($transactionId, [
+            OrderTransactionStates::STATE_IN_PROGRESS,
+            OrderTransactionStates::STATE_PAID,
+            OrderTransactionStates::STATE_CANCELLED,
+            OrderTransactionStates::STATE_FAILED,
+        ], $context)) {
+            return;
+        }
+
+        $this->transition($transactionId, StateMachineTransitionActions::ACTION_PROCESS, $context);
     }
 
     public function markPaid(string $transactionId, Context $context): void
@@ -44,7 +54,11 @@ class PaymentStateService
 
     public function markCancelled(string $transactionId, Context $context): void
     {
-        if ($this->hasState($transactionId, [OrderTransactionStates::STATE_PAID], $context)) {
+        if ($this->hasState($transactionId, [
+            OrderTransactionStates::STATE_PAID,
+            OrderTransactionStates::STATE_CANCELLED,
+            OrderTransactionStates::STATE_FAILED,
+        ], $context)) {
             return;
         }
 
@@ -53,28 +67,41 @@ class PaymentStateService
 
     public function markFailed(string $transactionId, Context $context): void
     {
-        if ($this->hasState($transactionId, [OrderTransactionStates::STATE_PAID], $context)) {
+        if ($this->hasState($transactionId, [
+            OrderTransactionStates::STATE_PAID,
+            OrderTransactionStates::STATE_CANCELLED,
+            OrderTransactionStates::STATE_FAILED,
+        ], $context)) {
             return;
         }
 
         $this->transition($transactionId, StateMachineTransitionActions::ACTION_FAIL, $context);
     }
 
-    public function applyManateeStatus(string $transactionId, string $manateeStatus, Context $context, ?string $salesChannelId = null): void
+    public function applyManateeStatus(
+        string $transactionId,
+        string $manateeStatus,
+        Context $context,
+        ?string $salesChannelId = null,
+        ?string $currentManateeStatus = null,
+    ): bool
     {
         if ($this->hasState($transactionId, [OrderTransactionStates::STATE_PAID], $context)) {
-            if (in_array($manateeStatus, ['confirmed', 'paid', 'expired', 'failed', 'cancelled'], true)) {
-                return;
-            }
+            return false;
         }
 
-        if ($this->hasState($transactionId, [OrderTransactionStates::STATE_CANCELLED, OrderTransactionStates::STATE_FAILED], $context)
-            && in_array($manateeStatus, ['confirmed', 'paid'], true)
-        ) {
-            $this->logger->warning('Payment confirmed after transaction was cancelled or failed. Manual review required.', [
-                'transaction_id' => $transactionId,
-            ]);
-            return;
+        if ($this->hasState($transactionId, [OrderTransactionStates::STATE_CANCELLED, OrderTransactionStates::STATE_FAILED], $context)) {
+            if (in_array($manateeStatus, ['confirmed', 'paid'], true)) {
+                $this->logger->warning('Payment confirmed after transaction was cancelled or failed. Manual review required.', [
+                    'transaction_id' => $transactionId,
+                ]);
+            }
+
+            return false;
+        }
+
+        if (!$this->isStatusProgression($currentManateeStatus, $manateeStatus)) {
+            return false;
         }
 
         $targetState = match ($manateeStatus) {
@@ -85,9 +112,13 @@ class PaymentStateService
             default => null,
         };
 
-        if ($targetState !== null) {
-            $this->applyTargetState($transactionId, $targetState, $context);
+        if ($targetState === null) {
+            return false;
         }
+
+        $this->applyTargetState($transactionId, $targetState, $context);
+
+        return true;
     }
 
     public function hasState(string $transactionId, array $states, Context $context): bool
@@ -114,31 +145,85 @@ class PaymentStateService
                     'order_transaction',
                     $transactionId,
                     $action,
-                    'stateId'
+                    'stateId',
                 ),
-                $context
+                $context,
             );
         } catch (Throwable $exception) {
-            $this->logger->debug('Shopware transaction state transition was not applied.', [
+            $this->logger->error('Shopware transaction state transition failed.', [
                 'transaction_id' => $transactionId,
                 'action' => $action,
                 'error' => $exception->getMessage(),
             ]);
+
+            throw new RuntimeException(
+                sprintf('Shopware transaction transition "%s" failed.', $action),
+                0,
+                $exception,
+            );
         }
     }
 
     private function applyTargetState(string $transactionId, string $targetState, Context $context): void
     {
+        if ($this->hasState($transactionId, [$targetState], $context)) {
+            return;
+        }
+
         match ($targetState) {
             'open' => null,
             'in_progress' => $this->markInProgress($transactionId, $context),
             'paid' => $this->markPaid($transactionId, $context),
             'cancelled' => $this->markCancelled($transactionId, $context),
             'failed' => $this->markFailed($transactionId, $context),
-            default => $this->logger->debug('Configured transaction state is not directly transitionable by the MVP payment state service.', [
+            default => $this->logger->warning('Configured transaction state is not directly transitionable.', [
                 'transaction_id' => $transactionId,
                 'target_state' => $targetState,
             ]),
+        };
+    }
+
+    private function isStatusProgression(?string $currentStatus, string $nextStatus): bool
+    {
+        $nextGroup = $this->statusGroup($nextStatus);
+        if ($nextGroup === null) {
+            return false;
+        }
+
+        $currentStatus = trim((string) $currentStatus);
+        $currentGroup = $this->statusGroup($currentStatus);
+        if ($currentGroup === null) {
+            return true;
+        }
+
+        if ($currentGroup === 'confirmed') {
+            return $nextGroup === 'confirmed';
+        }
+
+        if ($currentGroup === 'terminal') {
+            return $nextStatus === $currentStatus;
+        }
+
+        return $this->statusRank($nextGroup) >= $this->statusRank($currentGroup);
+    }
+
+    private function statusGroup(string $status): ?string
+    {
+        return match ($status) {
+            'pending', 'created', 'waiting_for_payment' => 'pending',
+            'detected', 'seen_in_mempool', 'confirming' => 'detected',
+            'confirmed', 'paid' => 'confirmed',
+            'expired', 'cancelled', 'failed' => 'terminal',
+            default => null,
+        };
+    }
+
+    private function statusRank(string $group): int
+    {
+        return match ($group) {
+            'pending' => 0,
+            'detected' => 1,
+            default => 2,
         };
     }
 }

@@ -28,10 +28,25 @@ class PaymentStateServiceTest extends TestCase
             $registry,
             $this->repositoryWithState('paid'),
             $this->configService(),
-            $this->createMock(Logger::class)
+            $this->createMock(Logger::class),
         );
 
-        $service->applyManateeStatus('tx_1', 'expired', Context::createDefaultContext());
+        self::assertFalse($service->applyManateeStatus('tx_1', 'expired', Context::createDefaultContext(), null, 'confirmed'));
+    }
+
+    public function testPaidTransactionIsNotResetByDetectedStatus(): void
+    {
+        $registry = $this->createMock(StateMachineRegistry::class);
+        $registry->expects(self::never())->method('transition');
+
+        $service = new PaymentStateService(
+            $registry,
+            $this->repositoryWithState('paid'),
+            $this->configService(),
+            $this->createMock(Logger::class),
+        );
+
+        self::assertFalse($service->applyManateeStatus('tx_1', 'detected', Context::createDefaultContext(), null, 'confirmed'));
     }
 
     public function testCancelledTransactionConfirmedDoesNotBecomePaid(): void
@@ -42,41 +57,74 @@ class PaymentStateServiceTest extends TestCase
         $logger = $this->createMock(Logger::class);
         $logger->expects(self::once())->method('warning')->with(
             'Payment confirmed after transaction was cancelled or failed. Manual review required.',
-            self::arrayHasKey('transaction_id')
+            self::arrayHasKey('transaction_id'),
         );
 
         $service = new PaymentStateService(
             $registry,
             $this->repositoryWithState('cancelled'),
             $this->configService(),
-            $logger
+            $logger,
         );
 
-        $service->applyManateeStatus('tx_1', 'confirmed', Context::createDefaultContext());
+        self::assertFalse($service->applyManateeStatus('tx_1', 'confirmed', Context::createDefaultContext(), null, 'cancelled'));
     }
 
-    public function testInvalidStateTransitionIsLoggedButNotFatal(): void
+    public function testFailedTransactionIsNotChangedByExpiredStatus(): void
+    {
+        $registry = $this->createMock(StateMachineRegistry::class);
+        $registry->expects(self::never())->method('transition');
+
+        $service = new PaymentStateService(
+            $registry,
+            $this->repositoryWithState('failed'),
+            $this->configService(),
+            $this->createMock(Logger::class),
+        );
+
+        self::assertFalse($service->applyManateeStatus('tx_1', 'expired', Context::createDefaultContext(), null, 'failed'));
+    }
+
+    public function testDetectedStatusDoesNotReplacePersistedConfirmedStatus(): void
+    {
+        $registry = $this->createMock(StateMachineRegistry::class);
+        $registry->expects(self::never())->method('transition');
+
+        $service = new PaymentStateService(
+            $registry,
+            $this->repositoryWithState('in_progress'),
+            $this->configService(),
+            $this->createMock(Logger::class),
+        );
+
+        self::assertFalse($service->applyManateeStatus('tx_1', 'detected', Context::createDefaultContext(), null, 'confirmed'));
+    }
+
+    public function testInvalidStateTransitionIsLoggedAndPropagated(): void
     {
         $registry = $this->createMock(StateMachineRegistry::class);
         $registry->method('transition')->willThrowException(new \RuntimeException('invalid transition'));
 
         $logger = $this->createMock(Logger::class);
-        $logger->expects(self::once())->method('debug')->with(
-            'Shopware transaction state transition was not applied.',
-            self::arrayHasKey('error')
+        $logger->expects(self::once())->method('error')->with(
+            'Shopware transaction state transition failed.',
+            self::arrayHasKey('error'),
         );
 
         $service = new PaymentStateService(
             $registry,
             $this->repositoryWithState('open'),
             $this->configService(),
-            $logger
+            $logger,
         );
+
+        $this->expectException(\RuntimeException::class);
+        $this->expectExceptionMessage('transition "process" failed');
 
         $service->applyManateeStatus('tx_1', 'detected', Context::createDefaultContext());
     }
 
-    public function testDetectedPaymentUsesShopwareDoPayTransition(): void
+    public function testDetectedPaymentUsesShopwareProcessTransition(): void
     {
         $context = Context::createDefaultContext();
         $registry = $this->createMock(StateMachineRegistry::class);
@@ -84,17 +132,17 @@ class PaymentStateServiceTest extends TestCase
             self::callback(static function (Transition $transition): bool {
                 return $transition->getEntityName() === 'order_transaction'
                     && $transition->getEntityId() === 'tx_1'
-                    && $transition->getTransitionName() === 'do_pay'
+                    && $transition->getTransitionName() === 'process'
                     && $transition->getStateFieldName() === 'stateId';
             }),
-            $context
+            $context,
         );
 
         $service = new PaymentStateService(
             $registry,
             $this->repositoryWithState('open'),
             $this->configService(),
-            $this->createMock(Logger::class)
+            $this->createMock(Logger::class),
         );
 
         $service->applyManateeStatus('tx_1', 'detected', $context);
@@ -134,7 +182,7 @@ class PaymentStateServiceTest extends TestCase
             new OrderTransactionCollection([$transaction]),
             new AggregationResultCollection(),
             new Criteria(),
-            Context::createDefaultContext()
+            Context::createDefaultContext(),
         );
     }
 }

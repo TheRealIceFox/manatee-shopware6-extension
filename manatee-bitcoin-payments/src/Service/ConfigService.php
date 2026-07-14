@@ -2,6 +2,7 @@
 
 namespace ManateeBitcoinPayments\Service;
 
+use RuntimeException;
 use Shopware\Core\System\SystemConfig\SystemConfigService;
 
 class ConfigService
@@ -32,11 +33,31 @@ class ConfigService
 
     public function getApiBaseUrl(?string $salesChannelId = null): string
     {
-        $url = rtrim($this->getString('apiBaseUrl', 'https://api.manatee-api.io', $salesChannelId), '/');
+        return self::normalizeApiBaseUrl(
+            $this->getString('apiBaseUrl', 'https://api.manatee-api.io', $salesChannelId),
+            $this->isTestMode($salesChannelId),
+        );
+    }
+
+    public static function normalizeApiBaseUrl(string $url, bool $allowLocalHttp = false): string
+    {
+        $url = rtrim(trim($url), '/');
         $parts = parse_url($url);
 
-        if (!is_array($parts) || empty($parts['scheme']) || empty($parts['host']) || !in_array($parts['scheme'], ['http', 'https'], true)) {
-            return 'https://api.manatee-api.io';
+        if (!is_array($parts)
+            || empty($parts['scheme'])
+            || empty($parts['host'])
+            || !in_array($parts['scheme'], ['http', 'https'], true)
+            || isset($parts['user'])
+            || isset($parts['pass'])
+            || isset($parts['query'])
+            || isset($parts['fragment'])
+        ) {
+            throw new RuntimeException('Manatee API base URL is invalid.');
+        }
+
+        if ($parts['scheme'] === 'http' && (!$allowLocalHttp || !self::isLoopbackHost((string) $parts['host']))) {
+            throw new RuntimeException('Manatee API base URL must use HTTPS.');
         }
 
         return $url;
@@ -80,6 +101,15 @@ class ConfigService
     public function isTestMode(?string $salesChannelId = null): bool
     {
         return $this->getEnvironmentMode($salesChannelId) === 'test';
+    }
+
+    public function assertPaymentConfiguration(?string $salesChannelId = null): void
+    {
+        $this->getApiBaseUrl($salesChannelId);
+
+        if ($this->getApiKey($salesChannelId) === '' || $this->getWebhookSecret($salesChannelId) === '') {
+            throw new RuntimeException('Manatee API key and webhook secret are required.');
+        }
     }
 
     public function getDetectedTransactionState(?string $salesChannelId = null): string
@@ -141,5 +171,15 @@ class ConfigService
     {
         $value = $this->getString($key, $default, $salesChannelId);
         return in_array($value, self::ALLOWED_STATES, true) ? $value : $default;
+    }
+
+    private static function isLoopbackHost(string $host): bool
+    {
+        $host = strtolower(trim($host, '[]'));
+
+        return $host === 'localhost'
+            || $host === 'host.docker.internal'
+            || $host === '::1'
+            || str_starts_with($host, '127.');
     }
 }

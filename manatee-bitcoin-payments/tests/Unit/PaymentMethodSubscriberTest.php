@@ -39,7 +39,7 @@ class PaymentMethodSubscriberTest extends TestCase
             $persister,
             $this->repositoryWithTransactions([$transaction], $context),
             $this->orderRepositoryExpectingNoUpdate(),
-            $this->createMock(Logger::class)
+            $this->createMock(Logger::class),
         );
 
         $subscriber->onStateMachineTransition($this->orderCancelledEvent('order_1', $context));
@@ -69,13 +69,13 @@ class PaymentMethodSubscriberTest extends TestCase
                     && ($fields[ManateeCustomFields::ORDER_MANUAL_REVIEW_PAYMENT_STATUS] ?? null) === 'detected'
                     && str_contains((string) ($fields[ManateeCustomFields::ORDER_MANUAL_REVIEW_MESSAGE] ?? ''), 'detected');
             }),
-            $context
+            $context,
         );
 
         $logger = $this->createMock(Logger::class);
         $logger->expects(self::once())->method('warning')->with(
             'Shopware order was cancelled after Manatee payment progress. Manual review required.',
-            self::arrayHasKey('payment_status')
+            self::arrayHasKey('payment_status'),
         );
 
         $subscriber = new PaymentMethodSubscriber(
@@ -83,7 +83,7 @@ class PaymentMethodSubscriberTest extends TestCase
             $persister,
             $this->repositoryWithTransactions([$transaction], $context),
             $orderRepository,
-            $logger
+            $logger,
         );
 
         $subscriber->onStateMachineTransition($this->orderCancelledEvent('order_1', $context));
@@ -130,7 +130,7 @@ class PaymentMethodSubscriberTest extends TestCase
             new OrderTransactionCollection($transactions),
             new AggregationResultCollection(),
             new Criteria(),
-            $context
+            $context,
         ));
 
         return $repository;

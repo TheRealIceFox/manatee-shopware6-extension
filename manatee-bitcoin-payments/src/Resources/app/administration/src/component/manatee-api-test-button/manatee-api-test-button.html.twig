@@ -1,0 +1,9 @@
+<sw-button
+    variant="primary"
+    size="small"
+    :is-loading="isLoading"
+    :disabled="isLoading"
+    @click="testConnection"
+>
+    {{ $tc('manatee-api-test.button') }}
+</sw-button>
