@@ -86,8 +86,12 @@ class PaymentStateService
         ?string $currentManateeStatus = null,
     ): bool
     {
-        if ($this->hasState($transactionId, [OrderTransactionStates::STATE_PAID], $context)) {
+        if (!$this->isStatusProgression($currentManateeStatus, $manateeStatus)) {
             return false;
+        }
+
+        if ($this->hasState($transactionId, [OrderTransactionStates::STATE_PAID], $context)) {
+            return true;
         }
 
         if ($this->hasState($transactionId, [OrderTransactionStates::STATE_CANCELLED, OrderTransactionStates::STATE_FAILED], $context)) {
@@ -97,11 +101,7 @@ class PaymentStateService
                 ]);
             }
 
-            return false;
-        }
-
-        if (!$this->isStatusProgression($currentManateeStatus, $manateeStatus)) {
-            return false;
+            return true;
         }
 
         $targetState = match ($manateeStatus) {

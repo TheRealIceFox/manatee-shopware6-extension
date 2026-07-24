@@ -6,13 +6,14 @@ export default class ManateePaymentStatusPlugin extends window.PluginBaseClass {
     };
 
     init() {
+        this.paymentReturn = this.el.closest('.manatee-payment-return') || this.el;
         this.statusText = this.el.querySelector('[data-manatee-status-text]');
         this.statusIndicator = this.el.querySelector('[data-manatee-status-indicator]');
-        this.cancelledNotice = this.el.querySelector('[data-manatee-order-cancelled-notice]');
-        this.cancelledMessage = this.el.querySelector('[data-manatee-order-cancelled-message]');
-        this.confirmations = document.querySelector('[data-manatee-confirmations]');
-        this.txidLabel = document.querySelector('[data-manatee-txid-label]');
-        this.txidValue = document.querySelector('[data-manatee-txid-value]');
+        this.cancelledNotice = this.paymentReturn.querySelector('[data-manatee-order-cancelled-notice]');
+        this.cancelledMessage = this.paymentReturn.querySelector('[data-manatee-order-cancelled-message]');
+        this.confirmations = this.paymentReturn.querySelector('[data-manatee-confirmations]');
+        this.txidLabel = this.paymentReturn.querySelector('[data-manatee-txid-label]');
+        this.txidValue = this.paymentReturn.querySelector('[data-manatee-txid-value]');
         this.indicatorClasses = [
             'manatee-status-indicator-pending',
             'manatee-status-indicator-detected',

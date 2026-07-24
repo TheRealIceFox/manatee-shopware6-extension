@@ -43,7 +43,7 @@ class PaymentController extends StorefrontController
         [$rawStatus, $fields] = $this->localPaymentIntent($transactionId, $salesChannelContext->getContext());
         $status = $this->displayStatus($rawStatus);
         $order = $transaction->getOrder();
-        $orderCancelledAfterPayment = $this->isOrderCancelledAfterPayment($order, $status);
+        $orderCancelledAfterPayment = $this->isOrderCancelledAfterPayment($order, $status, $fields);
 
         $address = (string) ($fields[PaymentIntentPersister::FIELD_BITCOIN_ADDRESS] ?? '');
         $amountSats = isset($fields[PaymentIntentPersister::FIELD_AMOUNT_SATS]) ? (int) $fields[PaymentIntentPersister::FIELD_AMOUNT_SATS] : 0;
@@ -94,7 +94,7 @@ class PaymentController extends StorefrontController
 
         [$rawStatus, $fields] = $this->localPaymentIntent($transactionId, $salesChannelContext->getContext());
         $status = $this->displayStatus($rawStatus);
-        $orderCancelledAfterPayment = $this->isOrderCancelledAfterPayment($transaction->getOrder(), $status);
+        $orderCancelledAfterPayment = $this->isOrderCancelledAfterPayment($transaction->getOrder(), $status, $fields);
 
         $response = new JsonResponse([
             'status' => $status,
@@ -181,10 +181,22 @@ class PaymentController extends StorefrontController
         return in_array($status, ['confirmed', 'expired', 'failed', 'cancelled'], true);
     }
 
-    private function isOrderCancelledAfterPayment(?OrderEntity $order, string $status): bool
+    /**
+     * @param array<string, mixed> $fields
+     */
+    private function isOrderCancelledAfterPayment(?OrderEntity $order, string $status, array $fields): bool
     {
-        return $order?->getStateMachineState()?->getTechnicalName() === OrderStates::STATE_CANCELLED
-            && in_array($status, ['detected', 'confirmed'], true);
+        if (!in_array($status, ['detected', 'confirmed'], true)) {
+            return false;
+        }
+
+        if ($order?->getStateMachineState()?->getTechnicalName() === OrderStates::STATE_CANCELLED) {
+            return true;
+        }
+
+        $reason = $fields[PaymentIntentPersister::FIELD_MANUAL_REVIEW_REASON] ?? null;
+
+        return is_string($reason) && str_starts_with($reason, 'order_cancelled_after_payment_');
     }
 
     private function buildBitcoinUri(string $address, int $amountSats): string

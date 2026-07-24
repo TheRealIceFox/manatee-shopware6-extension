@@ -49,7 +49,7 @@ class PaymentStateServiceTest extends TestCase
         self::assertFalse($service->applyManateeStatus('tx_1', 'detected', Context::createDefaultContext(), null, 'confirmed'));
     }
 
-    public function testCancelledTransactionConfirmedDoesNotBecomePaid(): void
+    public function testCancelledTransactionStoresConfirmedStatusWithoutBecomingPaid(): void
     {
         $registry = $this->createMock(StateMachineRegistry::class);
         $registry->expects(self::never())->method('transition');
@@ -67,7 +67,7 @@ class PaymentStateServiceTest extends TestCase
             $logger,
         );
 
-        self::assertFalse($service->applyManateeStatus('tx_1', 'confirmed', Context::createDefaultContext(), null, 'cancelled'));
+        self::assertTrue($service->applyManateeStatus('tx_1', 'confirmed', Context::createDefaultContext(), null, 'detected'));
     }
 
     public function testFailedTransactionIsNotChangedByExpiredStatus(): void
