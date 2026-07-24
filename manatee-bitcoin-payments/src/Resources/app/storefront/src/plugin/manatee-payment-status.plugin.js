@@ -8,6 +8,8 @@ export default class ManateePaymentStatusPlugin extends window.PluginBaseClass {
     init() {
         this.statusText = this.el.querySelector('[data-manatee-status-text]');
         this.statusIndicator = this.el.querySelector('[data-manatee-status-indicator]');
+        this.cancelledNotice = this.el.querySelector('[data-manatee-order-cancelled-notice]');
+        this.cancelledMessage = this.el.querySelector('[data-manatee-order-cancelled-message]');
         this.confirmations = document.querySelector('[data-manatee-confirmations]');
         this.txidLabel = document.querySelector('[data-manatee-txid-label]');
         this.txidValue = document.querySelector('[data-manatee-txid-value]');
@@ -30,7 +32,12 @@ export default class ManateePaymentStatusPlugin extends window.PluginBaseClass {
             return;
         }
 
-        if (this.el.dataset.status === 'confirmed') {
+        this.applyOrderCancellationNotice({
+            status: this.el.dataset.status || 'pending',
+            orderCancelledAfterPayment: this.el.dataset.orderCancelledAfterPayment === '1',
+        });
+
+        if (this.el.dataset.status === 'confirmed' && this.el.dataset.orderCancelledAfterPayment !== '1') {
             this.redirectToShopwareFinalize();
             return;
         }
@@ -63,7 +70,7 @@ export default class ManateePaymentStatusPlugin extends window.PluginBaseClass {
             this.applyStatus(data);
             this.retryDelay = this.options.retryInterval;
 
-            if (data.status === 'confirmed') {
+            if (data.status === 'confirmed' && data.orderCancelledAfterPayment !== true) {
                 this.redirectToShopwareFinalize();
                 return;
             }
@@ -87,6 +94,7 @@ export default class ManateePaymentStatusPlugin extends window.PluginBaseClass {
         const status = data.status || 'pending';
         const text = this.el.dataset[`${status}Text`];
         this.el.dataset.status = status;
+        this.applyOrderCancellationNotice(data);
 
         if (this.statusText && text) {
             this.statusText.textContent = text;
@@ -106,6 +114,31 @@ export default class ManateePaymentStatusPlugin extends window.PluginBaseClass {
             this.txidValue.classList.remove('d-none');
             this.txidValue.textContent = data.txid;
         }
+    }
+
+    applyOrderCancellationNotice(data) {
+        if (!this.cancelledNotice || !this.cancelledMessage) {
+            return false;
+        }
+
+        const status = data.status || 'pending';
+        const orderCancelledAfterPayment = data.orderCancelledAfterPayment === true
+            || (this.el.dataset.orderCancelledAfterPayment === '1' && ['detected', 'confirmed'].includes(status));
+        const messageKey = status === 'confirmed'
+            ? 'orderCancelledConfirmedText'
+            : status === 'detected'
+                ? 'orderCancelledDetectedText'
+                : null;
+        const message = messageKey ? this.el.dataset[messageKey] : '';
+
+        if (!orderCancelledAfterPayment || !message) {
+            this.cancelledNotice.hidden = true;
+            return false;
+        }
+
+        this.cancelledMessage.textContent = message;
+        this.cancelledNotice.hidden = false;
+        return true;
     }
 
     redirectToShopwareFinalize() {

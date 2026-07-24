@@ -8,6 +8,8 @@ use ManateeBitcoinPayments\Service\PaymentIntentPersister;
 use ManateeBitcoinPayments\Service\QrCode;
 use ManateeBitcoinPayments\Service\ReturnTokenService;
 use Shopware\Core\Checkout\Order\Aggregate\OrderTransaction\OrderTransactionEntity;
+use Shopware\Core\Checkout\Order\OrderEntity;
+use Shopware\Core\Checkout\Order\OrderStates;
 use Shopware\Core\Framework\Context;
 use Shopware\Core\Framework\DataAbstractionLayer\EntityRepository;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\Criteria;
@@ -41,6 +43,7 @@ class PaymentController extends StorefrontController
         [$rawStatus, $fields] = $this->localPaymentIntent($transactionId, $salesChannelContext->getContext());
         $status = $this->displayStatus($rawStatus);
         $order = $transaction->getOrder();
+        $orderCancelledAfterPayment = $this->isOrderCancelledAfterPayment($order, $status);
 
         $address = (string) ($fields[PaymentIntentPersister::FIELD_BITCOIN_ADDRESS] ?? '');
         $amountSats = isset($fields[PaymentIntentPersister::FIELD_AMOUNT_SATS]) ? (int) $fields[PaymentIntentPersister::FIELD_AMOUNT_SATS] : 0;
@@ -61,6 +64,7 @@ class PaymentController extends StorefrontController
             'manateeOrderNumber' => $order->getOrderNumber(),
             'manateeOrderTotal' => $order->getAmountTotal(),
             'manateeOrderCurrency' => $order->getCurrency()?->getIsoCode(),
+            'manateeOrderCancelledAfterPayment' => $orderCancelledAfterPayment,
             'manateePollUntil' => $expiresAt,
             'manateeStatusUrl' => $transactionId !== ''
                 ? $this->router->generate('frontend.manatee.payment.status', [
@@ -90,11 +94,13 @@ class PaymentController extends StorefrontController
 
         [$rawStatus, $fields] = $this->localPaymentIntent($transactionId, $salesChannelContext->getContext());
         $status = $this->displayStatus($rawStatus);
+        $orderCancelledAfterPayment = $this->isOrderCancelledAfterPayment($transaction->getOrder(), $status);
 
         $response = new JsonResponse([
             'status' => $status,
             'rawStatus' => $rawStatus,
             'isTerminal' => $this->isTerminalStatus($status),
+            'orderCancelledAfterPayment' => $orderCancelledAfterPayment,
             'txid' => (string) ($fields[PaymentIntentPersister::FIELD_TXID] ?? ''),
             'confirmations' => isset($fields[PaymentIntentPersister::FIELD_CONFIRMATIONS])
                 ? max(0, (int) $fields[PaymentIntentPersister::FIELD_CONFIRMATIONS])
@@ -125,7 +131,8 @@ class PaymentController extends StorefrontController
     private function loadTransaction(string $transactionId, Context $context): ?OrderTransactionEntity
     {
         $criteria = (new Criteria([$transactionId]))
-            ->addAssociation('order.currency');
+            ->addAssociation('order.currency')
+            ->addAssociation('order.stateMachineState');
 
         $transaction = $this->orderTransactionRepository->search($criteria, $context)->first();
 
@@ -172,6 +179,12 @@ class PaymentController extends StorefrontController
     private function isTerminalStatus(string $status): bool
     {
         return in_array($status, ['confirmed', 'expired', 'failed', 'cancelled'], true);
+    }
+
+    private function isOrderCancelledAfterPayment(?OrderEntity $order, string $status): bool
+    {
+        return $order?->getStateMachineState()?->getTechnicalName() === OrderStates::STATE_CANCELLED
+            && in_array($status, ['detected', 'confirmed'], true);
     }
 
     private function buildBitcoinUri(string $address, int $amountSats): string

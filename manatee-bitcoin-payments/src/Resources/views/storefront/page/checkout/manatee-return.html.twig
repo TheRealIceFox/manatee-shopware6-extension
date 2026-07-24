@@ -34,12 +34,15 @@
                 data-finalize-url="{{ manateeFinalizeUrl }}"
                 data-poll-until="{{ manateePollUntil }}"
                 data-status="{{ manateeStatus }}"
+                data-order-cancelled-after-payment="{{ manateeOrderCancelledAfterPayment ? '1' : '0' }}"
                 data-pending-text="{{ 'manatee.return.pending'|trans|sw_sanitize }}"
                 data-detected-text="{{ 'manatee.return.detected'|trans|sw_sanitize }}"
                 data-confirmed-text="{{ 'manatee.return.confirmed'|trans|sw_sanitize }}"
                 data-expired-text="{{ 'manatee.return.expired'|trans|sw_sanitize }}"
                 data-failed-text="{{ 'manatee.return.failed'|trans|sw_sanitize }}"
                 data-cancelled-text="{{ 'manatee.return.cancelled'|trans|sw_sanitize }}"
+                data-order-cancelled-detected-text="{{ 'manatee.return.orderCancelledDetected'|trans|sw_sanitize }}"
+                data-order-cancelled-confirmed-text="{{ 'manatee.return.orderCancelledConfirmed'|trans|sw_sanitize }}"
                 role="status"
                 aria-live="polite"
             >
@@ -49,6 +52,11 @@
                     data-manatee-status-indicator
                     aria-hidden="true"
                 ></span>
+            </div>
+
+            <div class="alert alert-warning" data-manatee-order-cancelled-notice role="alert" hidden>
+                <strong>{{ 'manatee.return.orderCancelledTitle'|trans|sw_sanitize }}</strong>
+                <span data-manatee-order-cancelled-message></span>
             </div>
 
             {% if manateeAddress and manateeAmountSats %}
