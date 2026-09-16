@@ -4,8 +4,8 @@ namespace ManateeBitcoinPayments\Controller;
 
 use DateTimeImmutable;
 use Exception;
-use ManateeBitcoinPayments\Service\PaymentIntentPersister;
 use ManateeBitcoinPayments\Service\PaymentAsset;
+use ManateeBitcoinPayments\Service\PaymentIntentPersister;
 use ManateeBitcoinPayments\Service\QrCode;
 use ManateeBitcoinPayments\Service\ReturnTokenService;
 use Shopware\Core\Checkout\Order\Aggregate\OrderTransaction\OrderTransactionEntity;

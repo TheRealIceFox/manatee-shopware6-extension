@@ -42,14 +42,12 @@ store:
       - Monero
       - Zahlung
       - Kryptowährung
-      - Manatee
     en:
       - Bitcoin
       - Bitcoin Cash
       - Monero
       - payment
       - cryptocurrency
-      - Manatee
   highlights:
     de:
       - BTC-, BCH- und XMR-Zahlungsanweisungen mit QR-Code

@@ -4,8 +4,8 @@ namespace ManateeBitcoinPayments\Controller;
 
 use ManateeBitcoinPayments\Service\ConfigService;
 use ManateeBitcoinPayments\Service\Logger;
-use ManateeBitcoinPayments\Service\PaymentIntentPersister;
 use ManateeBitcoinPayments\Service\PaymentAsset;
+use ManateeBitcoinPayments\Service\PaymentIntentPersister;
 use ManateeBitcoinPayments\Service\PaymentStateService;
 use ManateeBitcoinPayments\Service\WebhookEventStore;
 use ManateeBitcoinPayments\Service\WebhookValidator;

@@ -1,0 +1,119 @@
+# yaml-language-server: $schema=https://raw.githubusercontent.com/symfony/dependency-injection/7.4/Loader/schema/services.schema.json
+services:
+    ManateeBitcoinPayments.log_handler:
+        class: Monolog\Handler\RotatingFileHandler
+        arguments:
+            - '%kernel.logs_dir%/manatee_bitcoin_payments.log'
+            - 30
+
+    ManateeBitcoinPayments.monolog:
+        class: Monolog\Logger
+        arguments:
+            - manatee_bitcoin_payments
+        calls:
+            - [pushHandler, ['@ManateeBitcoinPayments.log_handler']]
+
+    ManateeBitcoinPayments\Service\ConfigService:
+        arguments:
+            - '@Shopware\Core\System\SystemConfig\SystemConfigService'
+
+    ManateeBitcoinPayments\Service\Logger:
+        arguments:
+            - '@ManateeBitcoinPayments.monolog'
+            - '@ManateeBitcoinPayments\Service\ConfigService'
+
+    ManateeBitcoinPayments\Service\ReturnTokenService:
+        arguments:
+            - '%kernel.secret%'
+
+    ManateeBitcoinPayments\Service\ApiClient:
+        arguments:
+            - '@ManateeBitcoinPayments\Service\ConfigService'
+            - '@ManateeBitcoinPayments\Service\Logger'
+            - '@http_client'
+
+    ManateeBitcoinPayments\Service\PaymentIntentPersister:
+        arguments:
+            - '@order_transaction.repository'
+            - '@Doctrine\DBAL\Connection'
+
+    ManateeBitcoinPayments\Service\WebhookEventStore:
+        arguments:
+            - '@Doctrine\DBAL\Connection'
+
+    ManateeBitcoinPayments\Service\PaymentStateService:
+        arguments:
+            - '@Shopware\Core\System\StateMachine\StateMachineRegistry'
+            - '@order_transaction.repository'
+            - '@ManateeBitcoinPayments\Service\ConfigService'
+            - '@ManateeBitcoinPayments\Service\Logger'
+
+    ManateeBitcoinPayments\Service\WebhookValidator:
+        arguments:
+            - '@ManateeBitcoinPayments\Service\Logger'
+
+    ManateeBitcoinPayments\Installer\PaymentMethodInstaller:
+        public: true
+        arguments:
+            - '@payment_method.repository'
+            - '@custom_field_set.repository'
+            - '@Doctrine\DBAL\Connection'
+
+    ManateeBitcoinPayments\Payment\ManateeAsyncPaymentHandler:
+        arguments:
+            - '@ManateeBitcoinPayments\Service\ConfigService'
+            - '@ManateeBitcoinPayments\Service\ApiClient'
+            - '@ManateeBitcoinPayments\Service\PaymentIntentPersister'
+            - '@ManateeBitcoinPayments\Service\PaymentStateService'
+            - '@order_transaction.repository'
+            - '@ManateeBitcoinPayments\Service\ReturnTokenService'
+            - '@router'
+            - '@ManateeBitcoinPayments\Service\Logger'
+        tags:
+            - shopware.payment.method
+
+    ManateeBitcoinPayments\Controller\PaymentController:
+        public: true
+        arguments:
+            - '@ManateeBitcoinPayments\Service\PaymentIntentPersister'
+            - '@order_transaction.repository'
+            - '@router'
+            - '@ManateeBitcoinPayments\Service\ReturnTokenService'
+        calls:
+            - [setContainer, ['@service_container']]
+        tags:
+            - controller.service_arguments
+
+    ManateeBitcoinPayments\Controller\ApiConnectionController:
+        public: true
+        arguments:
+            - '@ManateeBitcoinPayments\Service\ApiClient'
+            - '@ManateeBitcoinPayments\Service\ConfigService'
+            - '@ManateeBitcoinPayments\Service\Logger'
+        tags:
+            - controller.service_arguments
+
+    ManateeBitcoinPayments\Controller\WebhookController:
+        public: true
+        arguments:
+            - '@ManateeBitcoinPayments\Service\ConfigService'
+            - '@ManateeBitcoinPayments\Service\WebhookValidator'
+            - '@ManateeBitcoinPayments\Service\PaymentIntentPersister'
+            - '@ManateeBitcoinPayments\Service\PaymentStateService'
+            - '@order_transaction.repository'
+            - '@ManateeBitcoinPayments\Service\WebhookEventStore'
+            - '@ManateeBitcoinPayments\Service\Logger'
+        calls:
+            - [setContainer, ['@service_container']]
+        tags:
+            - controller.service_arguments
+
+    ManateeBitcoinPayments\Subscriber\PaymentMethodSubscriber:
+        arguments:
+            - '@ManateeBitcoinPayments\Service\ApiClient'
+            - '@ManateeBitcoinPayments\Service\PaymentIntentPersister'
+            - '@order_transaction.repository'
+            - '@order.repository'
+            - '@ManateeBitcoinPayments\Service\Logger'
+        tags:
+            - kernel.event_subscriber

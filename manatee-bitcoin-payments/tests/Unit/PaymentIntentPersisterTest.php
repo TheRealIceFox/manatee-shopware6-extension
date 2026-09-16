@@ -3,8 +3,8 @@
 namespace ManateeBitcoinPayments\Tests\Unit;
 
 use Doctrine\DBAL\Connection;
-use ManateeBitcoinPayments\Service\PaymentIntentPersister;
 use ManateeBitcoinPayments\Service\PaymentAsset;
+use ManateeBitcoinPayments\Service\PaymentIntentPersister;
 use PHPUnit\Framework\TestCase;
 use Shopware\Core\Checkout\Order\Aggregate\OrderTransaction\OrderTransactionCollection;
 use Shopware\Core\Checkout\Order\Aggregate\OrderTransaction\OrderTransactionEntity;

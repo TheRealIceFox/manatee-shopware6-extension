@@ -1,0 +1,29 @@
+# yaml-language-server: $schema=https://raw.githubusercontent.com/symfony/routing/7.4/Loader/schema/routing.schema.json
+frontend.manatee.payment.webhook:
+    path: /manatee/payment/webhook
+    methods: [POST]
+    defaults:
+        _controller: ManateeBitcoinPayments\Controller\WebhookController::webhook
+        _routeScope:
+            - storefront
+        _csrf_protected: false
+
+frontend.manatee.payment.return:
+    path: /manatee/payment/return
+    methods: [GET]
+    defaults:
+        _controller: ManateeBitcoinPayments\Controller\PaymentController::returnPage
+        _routeScope:
+            - storefront
+
+frontend.manatee.payment.status:
+    path: /manatee/payment/status
+    methods: [GET]
+    defaults:
+        _controller: ManateeBitcoinPayments\Controller\PaymentController::status
+        _routeScope:
+            - storefront
+
+controller_apiconnectioncontroller:
+    resource: ../../Controller/ApiConnectionController.php
+    type: attribute
