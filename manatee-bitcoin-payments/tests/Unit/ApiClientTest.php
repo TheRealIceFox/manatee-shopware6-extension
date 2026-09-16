@@ -27,7 +27,12 @@ class ApiClientTest extends TestCase
             ], JSON_THROW_ON_ERROR), ['http_code' => 200]);
         });
 
-        $client = new ApiClient($this->configService(), $this->createMock(Logger::class), $httpClient);
+        $config = $this->createMock(ConfigService::class);
+        $config->method('getApiBaseUrl')->willReturn('https://api.example.test');
+        $config->method('getApiKey')->willReturnCallback(
+            static fn (?string $salesChannelId, string $asset = 'btc'): string => $asset === 'xmr' ? 'xmr-secret' : 'api-secret',
+        );
+        $client = new ApiClient($config, $this->createMock(Logger::class), $httpClient);
         $result = $client->createPaymentIntent(['fiat_amount' => '49.00', 'fiat_currency' => 'EUR'], 'idem-42');
 
         self::assertSame('pay_123', $result['id']);
@@ -53,6 +58,41 @@ class ApiClientTest extends TestCase
 
         self::assertSame('GET', $requests[0]['method']);
         self::assertSame('https://api.example.test/v1/btc/payments/pay_123', $requests[0]['url']);
+    }
+
+    public function testBchAndXmrUseScopedPaymentEndpointsAndAtomicXmrAmounts(): void
+    {
+        $requests = [];
+        $httpClient = new MockHttpClient(function (string $method, string $url, array $options) use (&$requests): MockResponse {
+            $requests[] = compact('method', 'url', 'options');
+            $asset = str_contains($url, '/xmr/') ? 'xmr' : 'bch';
+
+            return new MockResponse(json_encode([
+                'id' => 'pay_' . $asset,
+                'asset' => $asset,
+                'network' => $asset === 'xmr' ? 'stagenet' : 'mainnet',
+                'address' => $asset === 'xmr' ? '5AmoneroAddress' : 'bitcoincash:qexample',
+                $asset === 'xmr' ? 'amount_atomic' : 'amount_sats' => $asset === 'xmr' ? '9007199254740993' : 10000,
+                'atomic_unit' => $asset === 'xmr' ? 'piconero' : null,
+            ], JSON_THROW_ON_ERROR), ['http_code' => 200]);
+        });
+        $config = $this->createMock(ConfigService::class);
+        $config->method('getApiBaseUrl')->willReturn('https://api.example.test');
+        $config->method('getApiKey')->willReturnCallback(
+            static fn (?string $salesChannelId, string $asset = 'btc'): string => $asset === 'xmr' ? 'xmr-secret' : 'api-secret',
+        );
+        $config->expects(self::once())->method('getXmrEnvironmentMode')->with(null)->willReturn('stagenet');
+        $client = new ApiClient($config, $this->createMock(Logger::class), $httpClient);
+
+        $bch = $client->createPaymentIntent(['fiat_amount' => '49.00'], 'idem-bch', null, 'bch');
+        $xmr = $client->createPaymentIntent(['fiat_amount' => '49.00'], 'idem-xmr', null, 'xmr');
+
+        self::assertSame('bch', $bch['asset']);
+        self::assertSame('9007199254740993', $xmr['amount_atomic']);
+        self::assertSame('https://api.example.test/v1/bch/payments', $requests[0]['url']);
+        self::assertSame('https://api.example.test/v1/xmr/payments', $requests[1]['url']);
+        self::assertSame('Authorization: Bearer api-secret', $requests[0]['options']['normalized_headers']['authorization'][0]);
+        self::assertSame('Authorization: Bearer xmr-secret', $requests[1]['options']['normalized_headers']['authorization'][0]);
     }
 
     public function testIncompleteCreatePaymentResponseIsRejected(): void

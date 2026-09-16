@@ -17,8 +17,9 @@ class PaymentMethodInstallerTest extends TestCase
         $context = Context::createDefaultContext();
         $paymentMethods = $this->createMock(EntityRepository::class);
         $paymentMethods->method('searchIds')->willReturn(IdSearchResult::fromIds(['payment_method_1'], new Criteria(), $context));
-        $paymentMethods->expects(self::once())->method('upsert')->with(
+        $paymentMethods->expects(self::exactly(3))->method('upsert')->with(
             self::callback(static fn (array $payload): bool => ($payload[0]['id'] ?? null) === 'payment_method_1'
+                && in_array($payload[0]['technicalName'] ?? null, ['manatee_bitcoin', 'manatee_bitcoin_cash', 'manatee_monero'], true)
                 && !array_key_exists('active', $payload[0])),
             $context,
         );
@@ -40,8 +41,9 @@ class PaymentMethodInstallerTest extends TestCase
         $context = Context::createDefaultContext();
         $paymentMethods = $this->createMock(EntityRepository::class);
         $paymentMethods->method('searchIds')->willReturn(IdSearchResult::fromIds([], new Criteria(), $context));
-        $paymentMethods->expects(self::once())->method('upsert')->with(
-            self::callback(static fn (array $payload): bool => ($payload[0]['active'] ?? null) === true),
+        $paymentMethods->expects(self::exactly(3))->method('upsert')->with(
+            self::callback(static fn (array $payload): bool => ($payload[0]['active'] ?? null) === true
+                && in_array($payload[0]['technicalName'] ?? null, ['manatee_bitcoin', 'manatee_bitcoin_cash', 'manatee_monero'], true)),
             $context,
         );
 

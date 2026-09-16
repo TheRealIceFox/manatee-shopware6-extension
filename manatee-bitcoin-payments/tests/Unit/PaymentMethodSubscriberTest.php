@@ -6,6 +6,7 @@ use ManateeBitcoinPayments\Service\ApiClient;
 use ManateeBitcoinPayments\Service\Logger;
 use ManateeBitcoinPayments\Service\ManateeCustomFields;
 use ManateeBitcoinPayments\Service\PaymentIntentPersister;
+use ManateeBitcoinPayments\Service\PaymentAsset;
 use ManateeBitcoinPayments\Subscriber\PaymentMethodSubscriber;
 use PHPUnit\Framework\TestCase;
 use Shopware\Core\Checkout\Order\Aggregate\OrderTransaction\OrderTransactionCollection;
@@ -28,7 +29,7 @@ class PaymentMethodSubscriberTest extends TestCase
         $transaction = $this->transaction('tx_1', 'pay_1', 'pending');
 
         $apiClient = $this->createMock(ApiClient::class);
-        $apiClient->expects(self::once())->method('cancelPaymentIntent')->with('pay_1', 'sales_channel_1')->willReturn(['id' => 'pay_1']);
+        $apiClient->expects(self::once())->method('cancelPaymentIntent')->with('pay_1', 'sales_channel_1', PaymentAsset::BTC)->willReturn(['id' => 'pay_1']);
 
         $persister = $this->createMock(PaymentIntentPersister::class);
         $persister->expects(self::once())->method('updateStatus')->with('tx_1', 'cancelled', null, null, $context);
@@ -84,6 +85,33 @@ class PaymentMethodSubscriberTest extends TestCase
             $this->repositoryWithTransactions([$transaction], $context),
             $orderRepository,
             $logger,
+        );
+
+        $subscriber->onStateMachineTransition($this->orderCancelledEvent('order_1', $context));
+    }
+
+    public function testPendingXmrPaymentUsesTheXmrCancellationEndpoint(): void
+    {
+        $context = Context::createDefaultContext();
+        $transaction = $this->transaction('tx_1', 'pay_xmr_1', 'pending');
+        $transaction->setCustomFields([
+            PaymentIntentPersister::FIELD_INTENT_ID => 'pay_xmr_1',
+            PaymentIntentPersister::FIELD_STATUS => 'pending',
+            PaymentIntentPersister::FIELD_ASSET => PaymentAsset::XMR,
+        ]);
+
+        $apiClient = $this->createMock(ApiClient::class);
+        $apiClient->expects(self::once())->method('cancelPaymentIntent')->with('pay_xmr_1', 'sales_channel_1', PaymentAsset::XMR)->willReturn(['id' => 'pay_xmr_1']);
+
+        $persister = $this->createMock(PaymentIntentPersister::class);
+        $persister->expects(self::once())->method('updateStatus')->with('tx_1', 'cancelled', null, null, $context);
+
+        $subscriber = new PaymentMethodSubscriber(
+            $apiClient,
+            $persister,
+            $this->repositoryWithTransactions([$transaction], $context),
+            $this->orderRepositoryExpectingNoUpdate(),
+            $this->createMock(Logger::class),
         );
 
         $subscriber->onStateMachineTransition($this->orderCancelledEvent('order_1', $context));

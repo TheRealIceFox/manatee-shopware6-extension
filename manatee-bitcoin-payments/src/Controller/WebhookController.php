@@ -5,6 +5,7 @@ namespace ManateeBitcoinPayments\Controller;
 use ManateeBitcoinPayments\Service\ConfigService;
 use ManateeBitcoinPayments\Service\Logger;
 use ManateeBitcoinPayments\Service\PaymentIntentPersister;
+use ManateeBitcoinPayments\Service\PaymentAsset;
 use ManateeBitcoinPayments\Service\PaymentStateService;
 use ManateeBitcoinPayments\Service\WebhookEventStore;
 use ManateeBitcoinPayments\Service\WebhookValidator;
@@ -33,11 +34,15 @@ class WebhookController extends AbstractController
     public function webhook(Request $request, Context $context): JsonResponse
     {
         $requestedSalesChannelId = trim((string) $request->query->get('salesChannelId', ''));
+        $untrustedAsset = $this->untrustedAsset($request);
 
         try {
             $event = $this->webhookValidator->validate(
                 $request,
-                $this->configService->getWebhookSecret($requestedSalesChannelId !== '' ? $requestedSalesChannelId : null),
+                $this->configService->getWebhookSecret(
+                    $requestedSalesChannelId !== '' ? $requestedSalesChannelId : null,
+                    $untrustedAsset ?? PaymentAsset::BTC,
+                ),
             );
         } catch (RuntimeException $exception) {
             return match ($exception->getMessage()) {
@@ -94,6 +99,28 @@ class WebhookController extends AbstractController
             $txid = isset($data['txid']) ? (string) $data['txid'] : null;
             $confirmations = isset($data['confirmations']) ? (int) $data['confirmations'] : null;
             $fields = $this->persister->getCustomFields($transactionId, $context);
+            $storedAsset = isset($fields[PaymentIntentPersister::FIELD_ASSET])
+                ? PaymentAsset::normalize((string) $fields[PaymentIntentPersister::FIELD_ASSET])
+                : PaymentAsset::BTC;
+            $eventAsset = isset($data['asset']) && is_string($data['asset']) ? $this->validAsset($data['asset']) : null;
+            $storedNetwork = isset($fields[PaymentIntentPersister::FIELD_NETWORK]) ? (string) $fields[PaymentIntentPersister::FIELD_NETWORK] : '';
+            $eventNetwork = isset($data['network']) && is_string($data['network']) ? $data['network'] : '';
+            if ((isset($data['asset']) && $eventAsset === null)
+                || ($eventAsset !== null && $eventAsset !== $storedAsset)
+                || ($storedAsset === PaymentAsset::XMR && $eventAsset === null)
+                || ($storedNetwork !== '' && $eventNetwork !== '' && $storedNetwork !== $eventNetwork)
+            ) {
+                $this->logger->error('Manatee webhook asset or network mismatch.', [
+                    'event_id' => $eventId,
+                    'transaction_id' => $transactionId,
+                    'stored_asset' => $storedAsset,
+                    'event_asset' => $eventAsset,
+                    'stored_network' => $storedNetwork,
+                    'event_network' => $eventNetwork,
+                ]);
+                $this->eventStore->release($eventId);
+                return new JsonResponse(['message' => 'asset or network mismatch'], 409);
+            }
             $currentStatus = isset($fields[PaymentIntentPersister::FIELD_STATUS])
                 ? (string) $fields[PaymentIntentPersister::FIELD_STATUS]
                 : null;
@@ -141,6 +168,25 @@ class WebhookController extends AbstractController
 
         $salesChannelId = $order->getSalesChannelId();
         return is_string($salesChannelId) && $salesChannelId !== '' ? $salesChannelId : null;
+    }
+
+    private function untrustedAsset(Request $request): ?string
+    {
+        $payload = json_decode($request->getContent(), true);
+        if (!is_array($payload) || !is_array($payload['data'] ?? null) || !is_string($payload['data']['asset'] ?? null)) {
+            return null;
+        }
+
+        return $this->validAsset($payload['data']['asset']);
+    }
+
+    private function validAsset(string $asset): ?string
+    {
+        try {
+            return PaymentAsset::normalize($asset);
+        } catch (\InvalidArgumentException) {
+            return null;
+        }
     }
 
 }

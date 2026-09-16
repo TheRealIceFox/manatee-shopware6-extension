@@ -31,11 +31,16 @@ class ConfigService
         return $this->getBool('enabled', true, $salesChannelId);
     }
 
-    public function getApiBaseUrl(?string $salesChannelId = null): string
+    public function getApiBaseUrl(?string $salesChannelId = null, string $asset = PaymentAsset::BTC): string
     {
+        $asset = PaymentAsset::normalize($asset);
         return self::normalizeApiBaseUrl(
-            $this->getString('apiBaseUrl', 'https://api.manatee-api.io', $salesChannelId),
-            $this->isTestMode($salesChannelId),
+            $this->getString(
+                $asset === PaymentAsset::XMR ? 'xmrApiBaseUrl' : 'apiBaseUrl',
+                $asset === PaymentAsset::XMR ? $this->getString('apiBaseUrl', 'https://api.manatee-api.io', $salesChannelId) : 'https://api.manatee-api.io',
+                $salesChannelId,
+            ),
+            $asset === PaymentAsset::XMR ? false : $this->isTestMode($salesChannelId),
         );
     }
 
@@ -63,19 +68,28 @@ class ConfigService
         return $url;
     }
 
-    public function getApiKey(?string $salesChannelId = null): string
+    public function getApiKey(?string $salesChannelId = null, string $asset = PaymentAsset::BTC): string
     {
-        return $this->getString('apiKey', '', $salesChannelId);
+        return $this->getString(PaymentAsset::normalize($asset) === PaymentAsset::XMR ? 'xmrApiKey' : 'apiKey', '', $salesChannelId);
     }
 
-    public function getWebhookSecret(?string $salesChannelId = null): string
+    public function getWebhookSecret(?string $salesChannelId = null, string $asset = PaymentAsset::BTC): string
     {
-        return $this->getString('webhookSecret', '', $salesChannelId);
+        return $this->getString(PaymentAsset::normalize($asset) === PaymentAsset::XMR ? 'xmrWebhookSecret' : 'webhookSecret', '', $salesChannelId);
     }
 
-    public function getConfirmationsRequired(?string $salesChannelId = null): int
+    public function getConfirmationsRequired(?string $salesChannelId = null, string $asset = PaymentAsset::BTC): int
     {
-        return min(6, max(1, $this->getInt('confirmationsRequired', 3, $salesChannelId)));
+        $asset = PaymentAsset::normalize($asset);
+        if ($asset === PaymentAsset::XMR) {
+            return min(60, max(10, $this->getInt('xmrConfirmationsRequired', 10, $salesChannelId)));
+        }
+
+        return min(6, max(1, $this->getInt(
+            $asset === PaymentAsset::BCH ? 'bchConfirmationsRequired' : 'confirmationsRequired',
+            3,
+            $salesChannelId,
+        )));
     }
 
     public function getPaymentExpiryMinutes(?string $salesChannelId = null): int
@@ -98,16 +112,24 @@ class ConfigService
         return $this->isLegacyTestMode($salesChannelId) ? 'test' : 'live';
     }
 
+    public function getXmrEnvironmentMode(?string $salesChannelId = null): string
+    {
+        $value = $this->getString('xmrEnvironmentMode', 'stagenet', $salesChannelId);
+
+        return in_array($value, ['stagenet', 'mainnet'], true) ? $value : 'stagenet';
+    }
+
     public function isTestMode(?string $salesChannelId = null): bool
     {
         return $this->getEnvironmentMode($salesChannelId) === 'test';
     }
 
-    public function assertPaymentConfiguration(?string $salesChannelId = null): void
+    public function assertPaymentConfiguration(?string $salesChannelId = null, string $asset = PaymentAsset::BTC): void
     {
-        $this->getApiBaseUrl($salesChannelId);
+        $asset = PaymentAsset::normalize($asset);
+        $this->getApiBaseUrl($salesChannelId, $asset);
 
-        if ($this->getApiKey($salesChannelId) === '' || $this->getWebhookSecret($salesChannelId) === '') {
+        if ($this->getApiKey($salesChannelId, $asset) === '' || $this->getWebhookSecret($salesChannelId, $asset) === '') {
             throw new RuntimeException('Manatee API key and webhook secret are required.');
         }
     }

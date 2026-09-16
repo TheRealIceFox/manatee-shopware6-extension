@@ -15,9 +15,10 @@ class ApiClient
     ) {
     }
 
-    public function createPaymentIntent(array $payload, string $idempotencyKey, ?string $salesChannelId = null): array
+    public function createPaymentIntent(array $payload, string $idempotencyKey, ?string $salesChannelId = null, string $asset = PaymentAsset::BTC): array
     {
-        $endpointPath = '/v1/btc/payments';
+        $asset = PaymentAsset::normalize($asset);
+        $endpointPath = '/v1/' . $asset . '/payments';
         $data = $this->request('POST', $endpointPath, [
             'headers' => [
                 'Authorization' => 'Bearer ' . $this->configService->getApiKey($salesChannelId),
@@ -25,31 +26,48 @@ class ApiClient
                 'Idempotency-Key' => $idempotencyKey,
             ],
             'json' => $payload,
-        ], $salesChannelId);
+        ], $salesChannelId, $asset);
 
-        if (empty($data['id']) || empty($data['address']) || empty($data['amount_sats'])) {
+        $amountField = $asset === PaymentAsset::XMR ? 'amount_atomic' : 'amount_sats';
+        if (empty($data['id']) || empty($data['address']) || empty($data[$amountField])
+            || ($asset === PaymentAsset::XMR && (!is_string($data[$amountField]) || ($data['atomic_unit'] ?? null) !== 'piconero'))
+        ) {
             throw new RuntimeException('Manatee API response did not include a payment id, address, or amount.');
+        }
+
+        if (in_array($asset, [PaymentAsset::BCH, PaymentAsset::XMR], true)
+            && (($data['asset'] ?? null) !== $asset || !is_string($data['network'] ?? null))
+        ) {
+            throw new RuntimeException('Manatee API response did not include the requested asset scope.');
+        }
+
+        if ($asset === PaymentAsset::XMR
+            && $data['network'] !== $this->configService->getXmrEnvironmentMode($salesChannelId)
+        ) {
+            throw new RuntimeException('Manatee API response network does not match the configured XMR network.');
         }
 
         return $data;
     }
 
-    public function getPaymentIntent(string $paymentIntentId, ?string $salesChannelId = null): array
+    public function getPaymentIntent(string $paymentIntentId, ?string $salesChannelId = null, string $asset = PaymentAsset::BTC): array
     {
-        return $this->request('GET', '/v1/btc/payments/' . rawurlencode($paymentIntentId), [
+        $asset = PaymentAsset::normalize($asset);
+        return $this->request('GET', '/v1/' . $asset . '/payments/' . rawurlencode($paymentIntentId), [
             'headers' => [
                 'Authorization' => 'Bearer ' . $this->configService->getApiKey($salesChannelId),
             ],
-        ], $salesChannelId);
+        ], $salesChannelId, $asset);
     }
 
-    public function cancelPaymentIntent(string $paymentIntentId, ?string $salesChannelId = null): array
+    public function cancelPaymentIntent(string $paymentIntentId, ?string $salesChannelId = null, string $asset = PaymentAsset::BTC): array
     {
-        return $this->request('POST', '/v1/btc/payments/' . rawurlencode($paymentIntentId) . '/cancel', [
+        $asset = PaymentAsset::normalize($asset);
+        return $this->request('POST', '/v1/' . $asset . '/payments/' . rawurlencode($paymentIntentId) . '/cancel', [
             'headers' => [
                 'Authorization' => 'Bearer ' . $this->configService->getApiKey($salesChannelId),
             ],
-        ], $salesChannelId);
+        ], $salesChannelId, $asset);
     }
 
     public function testConnection(string $apiBaseUrl, string $apiKey, bool $allowLocalHttp = false): void
@@ -77,13 +95,18 @@ class ApiClient
         );
     }
 
-    private function request(string $method, string $endpointPath, array $options, ?string $salesChannelId): array
+    private function request(string $method, string $endpointPath, array $options, ?string $salesChannelId, string $asset): array
     {
-        $baseUrl = $this->configService->getApiBaseUrl($salesChannelId);
-        $apiKey = $this->configService->getApiKey($salesChannelId);
+        $baseUrl = $this->configService->getApiBaseUrl($salesChannelId, $asset);
+        $apiKey = $this->configService->getApiKey($salesChannelId, $asset);
         if ($baseUrl === '' || $apiKey === '') {
             throw new RuntimeException('Manatee API is not configured.');
         }
+
+        // The caller creates common headers before the asset-specific credentials
+        // are resolved. Always replace Authorization here so XMR cannot inherit
+        // the BTC/BCH API key.
+        $options['headers']['Authorization'] = 'Bearer ' . $apiKey;
 
         return $this->requestWithCredentials($method, $endpointPath, $options, $baseUrl, $apiKey);
     }

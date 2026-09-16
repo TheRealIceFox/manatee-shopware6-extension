@@ -2,8 +2,8 @@
 <config xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
         xsi:noNamespaceSchemaLocation="https://raw.githubusercontent.com/shopware/platform/trunk/src/Core/System/SystemConfig/Schema/config.xsd">
     <card>
-        <title>Manatee Bitcoin Payments</title>
-        <title lang="de-DE">Manatee Bitcoin Payments</title>
+        <title>Manatee Crypto Payments</title>
+        <title lang="de-DE">Manatee Krypto-Zahlungen</title>
 
         <input-field type="bool">
             <name>enabled</name>
@@ -44,6 +44,56 @@
             <label>Confirmations Required</label>
             <label lang="de-DE">Erforderliche Bestätigungen</label>
             <defaultValue>3</defaultValue>
+        </input-field>
+
+        <input-field type="int">
+            <name>bchConfirmationsRequired</name>
+            <label>BCH Confirmations Required</label>
+            <label lang="de-DE">Erforderliche BCH-Bestätigungen</label>
+            <defaultValue>3</defaultValue>
+        </input-field>
+
+        <input-field type="text">
+            <name>xmrApiBaseUrl</name>
+            <label>XMR API Base URL</label>
+            <label lang="de-DE">XMR API Base URL</label>
+            <defaultValue>https://api.manatee-api.io</defaultValue>
+            <helpText>Use the endpoint that serves the selected XMR Stagenet or mainnet API key.</helpText>
+            <helpText lang="de-DE">Verwende den Endpunkt für den gewählten XMR-Stagenet- oder Mainnet-API-Key.</helpText>
+        </input-field>
+
+        <input-field type="password">
+            <name>xmrApiKey</name>
+            <label>XMR API Key</label>
+            <label lang="de-DE">XMR API-Key</label>
+        </input-field>
+
+        <input-field type="password">
+            <name>xmrWebhookSecret</name>
+            <label>XMR Webhook Secret</label>
+            <label lang="de-DE">XMR-Webhook-Secret</label>
+            <helpText>Required to verify XMR payment webhooks. Never reuse a production secret in Stagenet.</helpText>
+            <helpText lang="de-DE">Erforderlich für die Prüfung von XMR-Webhooks. Ein produktives Secret niemals in Stagenet wiederverwenden.</helpText>
+        </input-field>
+
+        <input-field type="single-select">
+            <name>xmrEnvironmentMode</name>
+            <label>XMR Network</label>
+            <label lang="de-DE">XMR-Netzwerk</label>
+            <defaultValue>stagenet</defaultValue>
+            <options>
+                <option><id>stagenet</id><name>Stagenet</name></option>
+                <option><id>mainnet</id><name>Mainnet (requires explicit production credentials)</name></option>
+            </options>
+        </input-field>
+
+        <input-field type="int">
+            <name>xmrConfirmationsRequired</name>
+            <label>XMR Confirmations Required</label>
+            <label lang="de-DE">Erforderliche XMR-Bestätigungen</label>
+            <defaultValue>10</defaultValue>
+            <helpText>Monero accepts 10 to 60 confirmations.</helpText>
+            <helpText lang="de-DE">Monero akzeptiert 10 bis 60 Bestätigungen.</helpText>
         </input-field>
 
         <input-field type="int">

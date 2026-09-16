@@ -21,6 +21,32 @@ class WebhookValidatorTest extends TestCase
         self::assertFalse($event['ignored']);
     }
 
+    public function testSignedXmrWebhookPayloadKeepsItsAssetAndAtomicFields(): void
+    {
+        $validator = new WebhookValidator($this->createMock(Logger::class));
+        $body = json_encode([
+            'version' => '1',
+            'type' => 'payment.confirmed',
+            'data' => [
+                'payment_id' => 'pay_xmr_1',
+                'asset' => 'xmr',
+                'network' => 'stagenet',
+                'amount_atomic' => '9007199254740993',
+                'received_atomic' => '9007199254740993',
+                'atomic_unit' => 'piconero',
+                'confirmations' => 12,
+                'required_confirmations' => 10,
+                'txid' => 'xmr_tx_1',
+            ],
+        ], JSON_THROW_ON_ERROR);
+
+        $event = $validator->validate($this->signedRequest($body, 'xmr-secret'), 'xmr-secret');
+
+        self::assertSame('xmr', $event['data']['asset']);
+        self::assertSame('9007199254740993', $event['data']['amount_atomic']);
+        self::assertSame('piconero', $event['data']['atomic_unit']);
+    }
+
     public function testHeaderEventTypeMustMatchSignedPayloadType(): void
     {
         $validator = new WebhookValidator($this->createMock(Logger::class));

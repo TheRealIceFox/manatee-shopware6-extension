@@ -28,6 +28,13 @@ class QrCodeTest extends TestCase
         }
     }
 
+    public function testSvgDataUriIsGeneratedForMoneroUri(): void
+    {
+        $payload = 'monero:' . str_repeat('A', 95) . '?tx_amount=18446744.073709551615';
+
+        self::assertStringStartsWith('data:image/svg+xml;base64,', QrCode::svgDataUri($payload));
+    }
+
     /** @return array{image: \GdImage, blob: string} */
     private function renderSvgModulesAsPng(string $dataUri): array
     {

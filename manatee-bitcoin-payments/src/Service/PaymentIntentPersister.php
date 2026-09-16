@@ -14,7 +14,12 @@ class PaymentIntentPersister
 {
     public const FIELD_INTENT_ID = 'manatee_payment_intent_id';
     public const FIELD_BITCOIN_ADDRESS = 'manatee_bitcoin_address';
+    public const FIELD_PAYMENT_ADDRESS = self::FIELD_BITCOIN_ADDRESS;
     public const FIELD_AMOUNT_SATS = 'manatee_amount_sats';
+    public const FIELD_AMOUNT_ATOMIC = 'manatee_amount_atomic';
+    public const FIELD_ATOMIC_UNIT = 'manatee_atomic_unit';
+    public const FIELD_ASSET = 'manatee_payment_asset';
+    public const FIELD_NETWORK = 'manatee_payment_network';
     public const FIELD_FIAT_AMOUNT = 'manatee_fiat_amount';
     public const FIELD_CURRENCY = 'manatee_currency';
     public const FIELD_EXCHANGE_RATE = 'manatee_exchange_rate';
@@ -40,8 +45,16 @@ class PaymentIntentPersister
     {
         $fields = $this->getCustomFields($transactionId, $context);
         $fields[self::FIELD_INTENT_ID] = isset($intent['id']) ? (string) $intent['id'] : null;
-        $fields[self::FIELD_BITCOIN_ADDRESS] = isset($intent['address']) ? (string) $intent['address'] : ($intent['bitcoin_address'] ?? null);
-        $fields[self::FIELD_AMOUNT_SATS] = isset($intent['amount_sats']) ? (int) $intent['amount_sats'] : null;
+        $asset = isset($intent['asset']) && is_string($intent['asset']) ? $intent['asset'] : (string) ($extra['asset'] ?? PaymentAsset::BTC);
+        $asset = PaymentAsset::normalize($asset);
+        $fields[self::FIELD_ASSET] = $asset;
+        $fields[self::FIELD_NETWORK] = isset($intent['network']) ? (string) $intent['network'] : null;
+        $fields[self::FIELD_PAYMENT_ADDRESS] = isset($intent['address']) ? (string) $intent['address'] : ($intent['bitcoin_address'] ?? null);
+        $fields[self::FIELD_AMOUNT_SATS] = $asset !== PaymentAsset::XMR && isset($intent['amount_sats']) ? (int) $intent['amount_sats'] : null;
+        $fields[self::FIELD_AMOUNT_ATOMIC] = $asset === PaymentAsset::XMR && isset($intent['amount_atomic']) && is_string($intent['amount_atomic']) && preg_match('/^[1-9][0-9]*$/', $intent['amount_atomic']) === 1
+            ? $intent['amount_atomic']
+            : null;
+        $fields[self::FIELD_ATOMIC_UNIT] = $asset === PaymentAsset::XMR ? 'piconero' : null;
         $fields[self::FIELD_FIAT_AMOUNT] = isset($intent['fiat_amount']) ? (string) $intent['fiat_amount'] : null;
         $fields[self::FIELD_CURRENCY] = isset($intent['fiat_currency']) ? (string) $intent['fiat_currency'] : null;
         $fields[self::FIELD_EXCHANGE_RATE] = isset($intent['exchange_rate']) ? (string) $intent['exchange_rate'] : null;
@@ -78,6 +91,10 @@ class PaymentIntentPersister
         }
 
         foreach ([
+            self::FIELD_ASSET => 'asset',
+            self::FIELD_NETWORK => 'network',
+            self::FIELD_AMOUNT_ATOMIC => 'amount_atomic',
+            self::FIELD_ATOMIC_UNIT => 'atomic_unit',
             self::FIELD_FIAT_AMOUNT => 'fiat_amount',
             self::FIELD_CURRENCY => 'fiat_currency',
             self::FIELD_EXCHANGE_RATE => 'exchange_rate',

@@ -14,46 +14,50 @@ store:
   icon: store/icon.png
   automatic_bugfix_version_compatibility: true
   meta_title:
-    de: Bitcoin-Zahlungen mit Manatee für Shopware 6
-    en: Bitcoin payments with Manatee for Shopware 6
+    de: Krypto-Zahlungen mit Manatee für Shopware 6
+    en: Crypto payments with Manatee for Shopware 6
   meta_description:
-    de: Bitcoin-Zahlungen direkt im Shopware Checkout annehmen – mit QR-Code, signierten Webhooks und automatischer Statusaktualisierung über die Manatee API.
-    en: Accept Bitcoin in the Shopware checkout with QR instructions, signed webhooks and automatic transaction updates through the Manatee API.
+    de: Bitcoin-, Bitcoin-Cash- und Monero-Zahlungen direkt im Shopware Checkout annehmen – mit QR-Code, signierten Webhooks und automatischer Statusaktualisierung über die Manatee API.
+    en: Accept BTC, BCH, and XMR in the Shopware checkout with QR instructions, signed webhooks and automatic transaction updates through the Manatee API.
   description:
     de: |
-      <p>Manatee Bitcoin Payments erweitert Shopware 6 um eine sichere Bitcoin-Zahlungsart. Nach der Bestellung sehen Kundinnen und Kunden eine klare Zahlungsanweisung mit Bitcoin-Adresse, Betrag, QR-Code, Ablaufzeit und aktuellem Bestätigungsstatus.</p>
+      <p>Manatee Crypto Payments erweitert Shopware 6 um getrennte Zahlungsarten für Bitcoin, Bitcoin Cash und Monero. Nach der Bestellung sehen Kundinnen und Kunden eine klare asset-spezifische Zahlungsanweisung mit Adresse, Betrag, QR-Code, Ablaufzeit und aktuellem Bestätigungsstatus.</p>
       <p>Das Plugin erstellt Zahlungen über die Manatee API und übernimmt Statusänderungen über signierte Webhooks. Erkannte und bestätigte Zahlungen werden automatisch auf die konfigurierten Shopware-Transaktionsstatus abgebildet. Signierte, zeitlich begrenzte Zahlungslinks schützen Bestell- und Adressdaten vor unbefugtem Zugriff.</p>
-      <p>API-Zugang, Webhook-Secret, Bestätigungsanzahl, Zahlungsfrist und Status-Mapping können pro Sales Channel konfiguriert werden. Eine integrierte Verbindungsprüfung erleichtert die Einrichtung. Für Diagnosezwecke schreibt das Plugin sensible Daten bereinigt in eine eigene rotierende Logdatei.</p>
+      <p>BTC/BCH-Zugangsdaten sowie separate XMR-Stagenet- oder Mainnet-Zugangsdaten, Webhook-Secrets, Bestätigungsanzahlen, Zahlungsfrist und Status-Mapping können pro Sales Channel konfiguriert werden. Eine integrierte Verbindungsprüfung erleichtert die Einrichtung. Für Diagnosezwecke schreibt das Plugin sensible Daten bereinigt in eine eigene rotierende Logdatei.</p>
       <p>Voraussetzungen sind Shopware 6.7, ein Manatee-API-Zugang und ein öffentlich erreichbarer HTTPS-Shop für produktive Webhooks.</p>
     en: |
-      <p>Manatee Bitcoin Payments adds a secure Bitcoin payment method to Shopware 6. After checkout, customers receive clear payment instructions containing the Bitcoin address, amount, QR code, expiry time and live confirmation status.</p>
+      <p>Manatee Crypto Payments adds distinct Bitcoin, Bitcoin Cash, and Monero payment methods to Shopware 6. After checkout, customers receive clear asset-specific payment instructions containing the address, amount, QR code, expiry time and live confirmation status.</p>
       <p>The plugin creates payments through the Manatee API and processes status changes through signed webhooks. Detected and confirmed payments are mapped automatically to the configured Shopware transaction states. Signed, time-limited payment links protect order and address data from unauthorized access.</p>
-      <p>API credentials, webhook secret, confirmation count, payment expiry and state mapping can be configured per sales channel. A built-in connection test simplifies setup. For diagnostics, the plugin writes redacted information to a dedicated rotating log file.</p>
+      <p>BTC/BCH credentials plus dedicated XMR Stagenet or Mainnet credentials, webhook secrets, confirmation counts, payment expiry and state mapping can be configured per sales channel. A built-in connection test simplifies setup. For diagnostics, the plugin writes redacted information to a dedicated rotating log file.</p>
       <p>Requirements are Shopware 6.7, Manatee API credentials and a publicly reachable HTTPS shop for production webhooks.</p>
   installation_manual:
     de: |
-      <ol><li>Erweiterung installieren und aktivieren.</li><li>Unter Einstellungen &gt; Erweiterungen die API-URL, den API-Key und das Webhook-Secret speichern.</li><li>Mit „Gespeicherte API-Konfiguration testen“ die Verbindung prüfen.</li><li>Die Zahlungsart „Bitcoin“ dem gewünschten Sales Channel zuweisen und aktivieren.</li><li>Eine Testbestellung durchführen und den Webhook-Empfang prüfen.</li></ol>
+      <ol><li>Erweiterung installieren und aktivieren.</li><li>Unter Einstellungen &gt; Erweiterungen die BTC/BCH- und bei Bedarf XMR-Zugangsdaten speichern.</li><li>Für XMR zuerst Stagenet wählen; Mainnet nur mit expliziten Produktions-Zugangsdaten wählen.</li><li>Die gewünschten Zahlungsarten Bitcoin, Bitcoin Cash und/oder Monero dem Sales Channel zuweisen und aktivieren.</li><li>Eine Testbestellung durchführen und den Webhook-Empfang prüfen.</li></ol>
     en: |
-      <ol><li>Install and activate the extension.</li><li>Save the API URL, API key and webhook secret in the extension settings.</li><li>Verify the connection with “Test saved API configuration”.</li><li>Assign and activate the “Bitcoin” payment method for the required sales channel.</li><li>Place a test order and verify webhook delivery.</li></ol>
+      <ol><li>Install and activate the extension.</li><li>Save BTC/BCH credentials and, when needed, dedicated XMR credentials in the extension settings.</li><li>Use XMR Stagenet first; choose Mainnet only with explicit production credentials.</li><li>Assign and activate the required Bitcoin, Bitcoin Cash, and/or Monero payment methods for the sales channel.</li><li>Place a test order and verify webhook delivery.</li></ol>
   tags:
     de:
       - Bitcoin
+      - Bitcoin Cash
+      - Monero
       - Zahlung
       - Kryptowährung
       - Manatee
     en:
       - Bitcoin
+      - Bitcoin Cash
+      - Monero
       - payment
       - cryptocurrency
       - Manatee
   highlights:
     de:
-      - Bitcoin-Zahlungsanweisungen mit QR-Code
+      - BTC-, BCH- und XMR-Zahlungsanweisungen mit QR-Code
       - Signierte, replay-geschützte Webhooks
       - Automatisches Shopware-Status-Mapping
       - Konfiguration pro Sales Channel
     en:
-      - Bitcoin payment instructions with QR code
+      - BTC, BCH, and XMR payment instructions with QR code
       - Signed webhooks with replay protection
       - Automatic Shopware state mapping
       - Per-sales-channel configuration

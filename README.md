@@ -1,6 +1,6 @@
-# Manatee Bitcoin Payments for Shopware 6
+# Manatee Crypto Payments for Shopware 6
 
-This repository contains the Shopware 6 extension for accepting Bitcoin payments through the Manatee Bitcoin Payment API.
+This repository contains the Shopware 6 extension for accepting Bitcoin (BTC), Bitcoin Cash (BCH), and Monero (XMR) payments through the Manatee Payment API.
 
 The Shopware plugin itself lives in `manatee-bitcoin-payments/`. Repository-level files such as Docker, CI, and development documentation live in this root directory.
 
@@ -21,21 +21,21 @@ The Shopware plugin itself lives in `manatee-bitcoin-payments/`. Repository-leve
 
 The extension targets Shopware 6.7 with PHP 8.2 through PHP 8.5. It uses Shopware's current `AbstractPaymentHandler` API.
 
-The payment integration uses Shopware's async payment flow. Customers are redirected to a plugin-provided instruction page because the current Manatee API returns a Bitcoin address and amount rather than a hosted checkout URL.
+The payment integration uses Shopware's async payment flow. Customers are redirected to an asset-specific instruction page because the Manatee API returns an on-chain address and amount rather than a hosted checkout URL.
 
 ## Plugin Overview
 
 Checkout flow:
 
-1. The customer selects Bitcoin.
-2. `ManateeAsyncPaymentHandler::pay()` creates a Bitcoin payment through `POST /v1/btc/payments`.
+1. The customer selects Bitcoin, Bitcoin Cash, or Monero as a distinct Shopware payment method.
+2. `ManateeAsyncPaymentHandler::pay()` creates an asset-scoped payment through `POST /v1/btc/payments`, `POST /v1/bch/payments`, or `POST /v1/xmr/payments`.
 3. Payment metadata is stored on `order_transaction.customFields`.
 4. The transaction is moved to `in_progress` using Shopware's `process` transition.
 5. The customer is redirected through a signed, time-limited URL to a payment instruction page with address, amount, QR code, and expiry.
 6. The page polls a signed status endpoint and redirects confirmed payments to Shopware's own signed finalize URL.
 7. Signed webhooks remain the authoritative asynchronous update path.
 
-The plugin sends the Shopware order total as `fiat_amount` and `fiat_currency`, matching the WooCommerce integration. Fiat-to-satoshi conversion happens server-side in the Manatee API, so merchants do not configure exchange rates inside Shopware.
+The plugin sends the Shopware order total as `fiat_amount` and `fiat_currency`, matching the WooCommerce integration. Conversion happens server-side in the Manatee API: BTC/BCH use satoshis and XMR uses exact piconero strings, so merchants do not configure exchange rates inside Shopware.
 
 ## Installation In Shopware
 
@@ -51,8 +51,8 @@ bin/console cache:clear
 Then open Shopware Admin:
 
 1. Go to Settings > Shop > Payment Methods.
-2. Enable `Bitcoin`.
-3. Assign it to the relevant Sales Channel.
+2. Enable the desired `Bitcoin`, `Bitcoin Cash`, and/or `Monero` payment methods.
+3. Assign each required method to the relevant Sales Channel.
 4. Check availability rules.
 
 ## Configuration
@@ -62,7 +62,8 @@ Configure the plugin in Shopware Admin:
 * API Base URL
 * API Key
 * Webhook Secret
-* Confirmations Required
+* BTC/BCH confirmation targets
+* Dedicated XMR API URL, API key, webhook secret, network (Stagenet or explicit Mainnet), and confirmation target
 * Payment Expiry Minutes
 * Debug Logging
 * Environment Mode
@@ -76,7 +77,7 @@ Webhook URL:
 {shop-url}/manatee/payment/webhook
 ```
 
-`apiKey` and `webhookSecret` use password fields in `config.xml`. Access to plugin configuration should be limited to trusted administrators.
+`apiKey`, `webhookSecret`, `xmrApiKey`, and `xmrWebhookSecret` use password fields in `config.xml`. Access to plugin configuration should be limited to trusted administrators. XMR defaults to Stagenet; selecting XMR Mainnet requires a separately configured production key and webhook secret.
 
 ## Webhook Security
 
@@ -94,6 +95,8 @@ Required headers:
 * `X-Manatee-Signature: sha256=<hex hmac>`
 
 The HMAC SHA256 signature is verified over `X-Manatee-Timestamp + "." + raw request body` with the configured webhook secret. Requests outside a five-minute timestamp window are rejected. Empty webhook secrets are never accepted.
+
+The signed event's asset and network must match the asset and network persisted for the Shopware transaction. XMR events are verified with the dedicated XMR webhook secret; BTC/BCH use the standard secret.
 
 Legacy signatures without `X-Manatee-Timestamp` are rejected to prevent replay attacks. Legacy event ID and event type header names remain accepted, but the signature must use the current timestamped Manatee headers.
 
@@ -198,7 +201,7 @@ cd /path/to/shopware
 vendor/bin/phpunit -c custom/plugins/manatee-bitcoin-payments/phpunit.xml.dist
 ```
 
-The PHPUnit suite covers the current `/v1/btc/payments` API contract and connection test, sales-channel-aware config normalization, signed return tokens, Shopware 6.7 payment-handler compatibility, recursive log redaction, timestamped webhook validation, unknown event handling, and conservative transaction state transitions.
+The PHPUnit suite covers BTC/BCH/XMR API routing, exact XMR piconero values and Monero QR links, asset-specific credentials, signed return tokens, Shopware 6.7 payment-handler compatibility, asset/network-isolated webhook handling, cancellation review warnings, and conservative transaction state transitions.
 
 ## CI
 

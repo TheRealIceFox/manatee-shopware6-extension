@@ -5,6 +5,7 @@ namespace ManateeBitcoinPayments\Installer;
 use Doctrine\DBAL\Connection;
 use ManateeBitcoinPayments\Payment\ManateeAsyncPaymentHandler;
 use ManateeBitcoinPayments\Service\ManateeCustomFields;
+use ManateeBitcoinPayments\Service\PaymentAsset;
 use Shopware\Core\Framework\Context;
 use Shopware\Core\Framework\DataAbstractionLayer\EntityRepository;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\Criteria;
@@ -25,26 +26,35 @@ class PaymentMethodInstaller
 
     public function install(Context $context): void
     {
-        $this->installPaymentMethod($context);
+        foreach (PaymentAsset::all() as $asset) {
+            $this->installPaymentMethod($asset, $context);
+        }
         $this->installCustomFields($context);
     }
 
-    private function installPaymentMethod(Context $context): void
+    private function installPaymentMethod(string $asset, Context $context): void
     {
-        $id = $this->getPaymentMethodId($context);
+        $id = $this->getPaymentMethodId($asset, $context);
+        $name = PaymentAsset::label($asset);
+        $description = 'Pay with ' . $name . ' via Manatee.';
+        $germanDescription = match ($asset) {
+            PaymentAsset::BCH => 'Mit Bitcoin Cash über Manatee bezahlen.',
+            PaymentAsset::XMR => 'Mit Monero über Manatee bezahlen.',
+            default => 'Mit Bitcoin über Manatee bezahlen.',
+        };
         $payload = [
             'handlerIdentifier' => ManateeAsyncPaymentHandler::class,
-            'technicalName' => 'manatee_bitcoin',
-            'name' => 'Bitcoin',
-            'description' => 'Pay with Bitcoin via Manatee.',
+            'technicalName' => PaymentAsset::technicalName($asset),
+            'name' => $name,
+            'description' => $description,
             'translations' => [
                 'de-DE' => [
-                    'name' => 'Bitcoin',
-                    'description' => 'Mit Bitcoin über Manatee bezahlen.',
+                    'name' => $name,
+                    'description' => $germanDescription,
                 ],
                 'en-GB' => [
-                    'name' => 'Bitcoin',
-                    'description' => 'Pay with Bitcoin via Manatee.',
+                    'name' => $name,
+                    'description' => $description,
                 ],
             ],
         ];
@@ -162,25 +172,27 @@ class PaymentMethodInstaller
 
     private function setActive(bool $active, Context $context): void
     {
-        $id = $this->getPaymentMethodId($context);
-        if ($id === null) {
-            if ($active) {
-                $this->install($context);
+        $updates = [];
+        foreach (PaymentAsset::all() as $asset) {
+            $id = $this->getPaymentMethodId($asset, $context);
+            if ($id === null) {
+                if ($active) {
+                    $this->installPaymentMethod($asset, $context);
+                }
+                continue;
             }
-            return;
+
+            $updates[] = ['id' => $id, 'active' => $active];
         }
 
-        $this->paymentMethodRepository->update([
-            [
-                'id' => $id,
-                'active' => $active,
-            ],
-        ], $context);
+        if ($updates !== []) {
+            $this->paymentMethodRepository->update($updates, $context);
+        }
     }
 
-    private function getPaymentMethodId(Context $context): ?string
+    private function getPaymentMethodId(string $asset, Context $context): ?string
     {
-        $criteria = (new Criteria())->addFilter(new EqualsFilter('handlerIdentifier', ManateeAsyncPaymentHandler::class));
+        $criteria = (new Criteria())->addFilter(new EqualsFilter('technicalName', PaymentAsset::technicalName($asset)));
         $ids = $this->paymentMethodRepository->searchIds($criteria, $context)->getIds();
 
         return $ids[0] ?? null;

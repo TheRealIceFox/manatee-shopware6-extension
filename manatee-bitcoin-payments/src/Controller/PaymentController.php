@@ -5,6 +5,7 @@ namespace ManateeBitcoinPayments\Controller;
 use DateTimeImmutable;
 use Exception;
 use ManateeBitcoinPayments\Service\PaymentIntentPersister;
+use ManateeBitcoinPayments\Service\PaymentAsset;
 use ManateeBitcoinPayments\Service\QrCode;
 use ManateeBitcoinPayments\Service\ReturnTokenService;
 use Shopware\Core\Checkout\Order\Aggregate\OrderTransaction\OrderTransactionEntity;
@@ -45,19 +46,25 @@ class PaymentController extends StorefrontController
         $order = $transaction->getOrder();
         $orderCancelledAfterPayment = $this->isOrderCancelledAfterPayment($order, $status, $fields);
 
-        $address = (string) ($fields[PaymentIntentPersister::FIELD_BITCOIN_ADDRESS] ?? '');
+        $asset = isset($fields[PaymentIntentPersister::FIELD_ASSET])
+            ? PaymentAsset::normalize((string) $fields[PaymentIntentPersister::FIELD_ASSET])
+            : PaymentAsset::BTC;
+        $address = (string) ($fields[PaymentIntentPersister::FIELD_PAYMENT_ADDRESS] ?? '');
         $amountSats = isset($fields[PaymentIntentPersister::FIELD_AMOUNT_SATS]) ? (int) $fields[PaymentIntentPersister::FIELD_AMOUNT_SATS] : 0;
-        $bitcoinUri = $this->buildBitcoinUri($address, $amountSats);
+        $amountAtomic = isset($fields[PaymentIntentPersister::FIELD_AMOUNT_ATOMIC]) ? (string) $fields[PaymentIntentPersister::FIELD_AMOUNT_ATOMIC] : '';
+        $paymentUri = $this->buildPaymentUri($asset, $address, $amountSats, $amountAtomic);
+        $amountDisplay = $this->displayAmount($asset, $amountSats, $amountAtomic);
 
         $response = $this->renderStorefront('@ManateeBitcoinPayments/storefront/page/checkout/manatee-return.html.twig', [
             'manateeStatus' => $status,
+            'manateeAssetName' => PaymentAsset::label($asset),
             'manateePaymentId' => $fields[PaymentIntentPersister::FIELD_INTENT_ID] ?? '',
             'manateeAddress' => $address,
-            'manateeAmountSats' => $amountSats > 0 ? (string) $amountSats : '',
+            'manateeAmountDisplay' => $amountDisplay,
             'manateeFiatAmount' => $fields[PaymentIntentPersister::FIELD_FIAT_AMOUNT] ?? '',
             'manateeCurrency' => $fields[PaymentIntentPersister::FIELD_CURRENCY] ?? '',
-            'manateeBitcoinUri' => $bitcoinUri,
-            'manateeQrCode' => $bitcoinUri !== '' ? QrCode::svgDataUri($bitcoinUri) : '',
+            'manateePaymentUri' => $paymentUri,
+            'manateeQrCode' => $paymentUri !== '' ? QrCode::svgDataUri($paymentUri) : '',
             'manateeTxid' => $fields[PaymentIntentPersister::FIELD_TXID] ?? '',
             'manateeConfirmations' => $fields[PaymentIntentPersister::FIELD_CONFIRMATIONS] ?? null,
             'manateeExpiresAt' => $this->dateTime($fields[PaymentIntentPersister::FIELD_EXPIRES_AT] ?? null),
@@ -199,14 +206,66 @@ class PaymentController extends StorefrontController
         return is_string($reason) && str_starts_with($reason, 'order_cancelled_after_payment_');
     }
 
-    private function buildBitcoinUri(string $address, int $amountSats): string
+    private function buildPaymentUri(string $asset, string $address, int $amountSats, string $amountAtomic): string
     {
-        if ($address === '' || $amountSats <= 0) {
+        if ($address === '') {
             return '';
         }
 
+        if ($asset === PaymentAsset::XMR) {
+            $amount = $this->xmrAmount($amountAtomic);
+            return $amount === '' ? '' : 'monero:' . rawurlencode($address) . '?tx_amount=' . rawurlencode($amount);
+        }
+
+        if ($amountSats <= 0) {
+            return '';
+        }
         $amountBtc = number_format($amountSats / 100_000_000, 8, '.', '');
+        if ($asset === PaymentAsset::BCH) {
+            $address = strtolower($address);
+            if (!preg_match('/^(bitcoincash|bchtest|bchreg):/', $address)) {
+                $address = 'bitcoincash:' . $address;
+            }
+
+            return $address . '?amount=' . rawurlencode($amountBtc);
+        }
+
         return 'bitcoin:' . rawurlencode($address) . '?amount=' . rawurlencode($amountBtc);
+    }
+
+    private function displayAmount(string $asset, int $amountSats, string $amountAtomic): string
+    {
+        if ($asset === PaymentAsset::XMR) {
+            $amount = $this->xmrAmount($amountAtomic);
+
+            return $amount === '' ? '' : $this->groupDigits($amountAtomic) . ' piconero (' . $amount . ' XMR)';
+        }
+
+        if ($amountSats <= 0) {
+            return '';
+        }
+
+        $atomic = number_format($amountSats, 0, '.', ',') . ' sats';
+
+        return $asset === PaymentAsset::BCH
+            ? $atomic . ' (' . number_format($amountSats / 100_000_000, 8, '.', '') . ' BCH)'
+            : $atomic;
+    }
+
+    private function xmrAmount(string $amountAtomic): string
+    {
+        if (preg_match('/^[1-9][0-9]*$/', $amountAtomic) !== 1) {
+            return '';
+        }
+
+        $padded = str_pad($amountAtomic, 13, '0', STR_PAD_LEFT);
+
+        return substr($padded, 0, -12) . '.' . substr($padded, -12);
+    }
+
+    private function groupDigits(string $digits): string
+    {
+        return preg_replace('/\B(?=(?:\d{3})+(?!\d))/', ',', $digits) ?? $digits;
     }
 
     private function dateTime(mixed $value): ?DateTimeImmutable

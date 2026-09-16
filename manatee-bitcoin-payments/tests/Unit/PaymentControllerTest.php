@@ -21,6 +21,33 @@ use Symfony\Component\Routing\RouterInterface;
 
 class PaymentControllerTest extends TestCase
 {
+    public function testXmrInstructionsUseExactPiconeroAndMoneroUri(): void
+    {
+        $controller = new PaymentController(
+            $this->createMock(PaymentIntentPersister::class),
+            $this->createMock(EntityRepository::class),
+            $this->createMock(RouterInterface::class),
+            new ReturnTokenService('test-secret'),
+        );
+        $uri = new \ReflectionMethod($controller, 'buildPaymentUri');
+        $uri->setAccessible(true);
+        $display = new \ReflectionMethod($controller, 'displayAmount');
+        $display->setAccessible(true);
+
+        self::assertSame(
+            'monero:5AmoneroAddress?tx_amount=9007.199254740993',
+            $uri->invoke($controller, 'xmr', '5AmoneroAddress', 0, '9007199254740993'),
+        );
+        self::assertSame(
+            '9,007,199,254,740,993 piconero (9007.199254740993 XMR)',
+            $display->invoke($controller, 'xmr', 0, '9007199254740993'),
+        );
+        self::assertSame(
+            '10,000 sats (0.00010000 BCH)',
+            $display->invoke($controller, 'bch', 10000, ''),
+        );
+    }
+
     public function testStatusShowsCancellationNoticeFromManualReviewMarker(): void
     {
         $context = Context::createDefaultContext();

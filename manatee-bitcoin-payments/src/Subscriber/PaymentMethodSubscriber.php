@@ -6,6 +6,7 @@ use ManateeBitcoinPayments\Service\ApiClient;
 use ManateeBitcoinPayments\Service\Logger;
 use ManateeBitcoinPayments\Service\ManateeCustomFields;
 use ManateeBitcoinPayments\Service\PaymentIntentPersister;
+use ManateeBitcoinPayments\Service\PaymentAsset;
 use RuntimeException;
 use Shopware\Core\Checkout\Order\Aggregate\OrderTransaction\OrderTransactionEntity;
 use Shopware\Core\Checkout\Order\Aggregate\OrderTransaction\OrderTransactionStates;
@@ -114,7 +115,10 @@ class PaymentMethodSubscriber implements EventSubscriberInterface
         $salesChannelId = $this->salesChannelId($transaction);
 
         if (in_array($status, ['pending', 'created', 'waiting_for_payment'], true)) {
-            $this->cancelPendingPayment($transactionId, $paymentIntentId, $context, $salesChannelId);
+            $asset = isset($fields[PaymentIntentPersister::FIELD_ASSET])
+                ? PaymentAsset::normalize((string) $fields[PaymentIntentPersister::FIELD_ASSET])
+                : PaymentAsset::BTC;
+            $this->cancelPendingPayment($transactionId, $paymentIntentId, $context, $salesChannelId, $asset);
             return;
         }
 
@@ -123,10 +127,10 @@ class PaymentMethodSubscriber implements EventSubscriberInterface
         }
     }
 
-    private function cancelPendingPayment(string $transactionId, string $paymentIntentId, Context $context, ?string $salesChannelId): void
+    private function cancelPendingPayment(string $transactionId, string $paymentIntentId, Context $context, ?string $salesChannelId, string $asset): void
     {
         try {
-            $this->apiClient->cancelPaymentIntent($paymentIntentId, $salesChannelId);
+            $this->apiClient->cancelPaymentIntent($paymentIntentId, $salesChannelId, $asset);
             $this->persister->updateStatus($transactionId, 'cancelled', null, null, $context);
             $this->logger->info('Cancelled pending Manatee payment after Shopware order cancellation.', [
                 'transaction_id' => $transactionId,

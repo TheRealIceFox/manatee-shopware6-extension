@@ -6,6 +6,7 @@ use ManateeBitcoinPayments\Service\ApiClient;
 use ManateeBitcoinPayments\Service\ConfigService;
 use ManateeBitcoinPayments\Service\Logger;
 use ManateeBitcoinPayments\Service\PaymentIntentPersister;
+use ManateeBitcoinPayments\Service\PaymentAsset;
 use ManateeBitcoinPayments\Service\PaymentStateService;
 use ManateeBitcoinPayments\Service\ReturnTokenService;
 use Shopware\Core\Checkout\Order\Aggregate\OrderTransaction\OrderTransactionEntity;
@@ -58,27 +59,33 @@ class ManateeAsyncPaymentHandler extends AbstractPaymentHandler
 
         $salesChannelId = $order->getSalesChannelId();
         if (!$this->configService->isEnabled($salesChannelId)) {
-            throw PaymentException::asyncProcessInterrupted($transactionId, 'Manatee Bitcoin payments are disabled.');
+            throw PaymentException::asyncProcessInterrupted($transactionId, 'Manatee crypto payments are disabled.');
         }
 
+        $asset = $this->paymentAsset($orderTransaction);
+
         try {
-            $this->configService->assertPaymentConfiguration($salesChannelId);
+            $this->configService->assertPaymentConfiguration($salesChannelId, $asset);
         } catch (Throwable $exception) {
-            throw PaymentException::asyncProcessInterrupted($transactionId, 'Manatee Bitcoin payments are not configured.');
+            throw PaymentException::asyncProcessInterrupted($transactionId, 'Manatee crypto payments are not configured.');
         }
 
         try {
             $existingIntentId = $this->persister->getIntentId($transactionId, $context);
             if ($existingIntentId === null) {
                 $intent = $this->apiClient->createPaymentIntent(
-                    $this->buildPayload($orderTransaction, $order, $salesChannelId),
+                    $this->buildPayload($orderTransaction, $order, $salesChannelId, $asset),
                     'manatee_sw6_transaction_' . $transactionId,
                     $salesChannelId,
+                    $asset,
                 );
 
                 $this->persister->persistIntent($transactionId, $intent, $context, [
-                    'environment_mode' => $this->configService->getEnvironmentMode($salesChannelId),
+                    'environment_mode' => $asset === PaymentAsset::XMR
+                        ? $this->configService->getXmrEnvironmentMode($salesChannelId)
+                        : $this->configService->getEnvironmentMode($salesChannelId),
                     'return_url' => $transaction->getReturnUrl(),
+                    'asset' => $asset,
                 ]);
             } else {
                 $this->persister->updateReturnUrl($transactionId, $transaction->getReturnUrl(), $context);
@@ -108,7 +115,7 @@ class ManateeAsyncPaymentHandler extends AbstractPaymentHandler
 
             throw PaymentException::asyncProcessInterrupted(
                 $transactionId,
-                'Bitcoin payment could not be started.',
+                'Crypto payment could not be started.',
                 $exception,
             );
         }
@@ -144,7 +151,10 @@ class ManateeAsyncPaymentHandler extends AbstractPaymentHandler
         }
 
         try {
-            $intent = $this->apiClient->getPaymentIntent($intentId, $salesChannelId);
+            $asset = isset($fields[PaymentIntentPersister::FIELD_ASSET])
+                ? PaymentAsset::normalize((string) $fields[PaymentIntentPersister::FIELD_ASSET])
+                : PaymentAsset::BTC;
+            $intent = $this->apiClient->getPaymentIntent($intentId, $salesChannelId, $asset);
             $status = isset($intent['status']) ? (string) $intent['status'] : 'pending';
             if ($this->paymentStateService->applyManateeStatus(
                 $transactionId,
@@ -158,7 +168,7 @@ class ManateeAsyncPaymentHandler extends AbstractPaymentHandler
         } catch (Throwable $exception) {
             throw PaymentException::asyncFinalizeInterrupted(
                 $transactionId,
-                'Bitcoin payment status could not be verified.',
+                'Crypto payment status could not be verified.',
                 $exception,
             );
         }
@@ -167,7 +177,8 @@ class ManateeAsyncPaymentHandler extends AbstractPaymentHandler
     private function loadTransaction(string $transactionId, Context $context): OrderTransactionEntity
     {
         $criteria = (new Criteria([$transactionId]))
-            ->addAssociation('order.currency');
+            ->addAssociation('order.currency')
+            ->addAssociation('paymentMethod');
         $transaction = $this->orderTransactionRepository->search($criteria, $context)->first();
 
         if (!$transaction instanceof OrderTransactionEntity) {
@@ -177,7 +188,7 @@ class ManateeAsyncPaymentHandler extends AbstractPaymentHandler
         return $transaction;
     }
 
-    private function buildPayload(OrderTransactionEntity $transaction, OrderEntity $order, string $salesChannelId): array
+    private function buildPayload(OrderTransactionEntity $transaction, OrderEntity $order, string $salesChannelId, string $asset): array
     {
         $totalPrice = $transaction->getAmount()->getTotalPrice();
         $currencyCode = strtoupper((string) $order->getCurrency()?->getIsoCode());
@@ -203,7 +214,7 @@ class ManateeAsyncPaymentHandler extends AbstractPaymentHandler
                 ['salesChannelId' => $salesChannelId],
                 UrlGeneratorInterface::ABSOLUTE_URL,
             ),
-            'required_confirmations' => $this->configService->getConfirmationsRequired($salesChannelId),
+            'required_confirmations' => $this->configService->getConfirmationsRequired($salesChannelId, $asset),
             'expires_in' => $this->configService->getPaymentExpiryMinutes($salesChannelId) * 60,
             'underpayment_tolerance_ppm' => 0,
             'reference' => 'shopware_order_' . $order->getOrderNumber() . '_transaction_' . $transaction->getId(),
@@ -226,5 +237,10 @@ class ManateeAsyncPaymentHandler extends AbstractPaymentHandler
             ],
             UrlGeneratorInterface::ABSOLUTE_URL,
         );
+    }
+
+    private function paymentAsset(OrderTransactionEntity $transaction): string
+    {
+        return PaymentAsset::fromTechnicalName($transaction->getPaymentMethod()?->getTechnicalName());
     }
 }

@@ -114,6 +114,31 @@ class ConfigServiceTest extends TestCase
         self::assertSame('paid', $service->getConfirmedTransactionState());
     }
 
+    public function testXmrUsesDedicatedCredentialsAndStagenetByDefault(): void
+    {
+        $service = new ConfigService($this->systemConfig([
+            'ManateeBitcoinPayments.config.apiBaseUrl' => 'https://api.example.test',
+            'ManateeBitcoinPayments.config.xmrApiBaseUrl' => 'https://xmr.example.test',
+            'ManateeBitcoinPayments.config.xmrApiKey' => 'xmr-key',
+            'ManateeBitcoinPayments.config.xmrWebhookSecret' => 'xmr-secret',
+        ]));
+
+        self::assertSame('stagenet', $service->getXmrEnvironmentMode());
+        self::assertSame('https://xmr.example.test', $service->getApiBaseUrl(null, 'xmr'));
+        self::assertSame('xmr-key', $service->getApiKey(null, 'xmr'));
+        self::assertSame('xmr-secret', $service->getWebhookSecret(null, 'xmr'));
+        self::assertSame(10, $service->getConfirmationsRequired(null, 'xmr'));
+    }
+
+    public function testXmrMainnetRequiresAnExplicitNetworkSelection(): void
+    {
+        $service = new ConfigService($this->systemConfig([
+            'ManateeBitcoinPayments.config.xmrEnvironmentMode' => 'mainnet',
+        ]));
+
+        self::assertSame('mainnet', $service->getXmrEnvironmentMode());
+    }
+
     private function systemConfig(array $values): SystemConfigService
     {
         $systemConfig = $this->createMock(SystemConfigService::class);
