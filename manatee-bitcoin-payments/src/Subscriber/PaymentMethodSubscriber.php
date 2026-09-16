@@ -89,7 +89,7 @@ class PaymentMethodSubscriber implements EventSubscriberInterface
     private function getTransaction(string $transactionId, Context $context): ?OrderTransactionEntity
     {
         $criteria = (new Criteria([$transactionId]))->addAssociation('order');
-        $transaction = $this->orderTransactionRepository->search($criteria, $context)->first();
+        $transaction = $this->orderTransactionRepository->search($criteria, $context)->getEntities()->first();
 
         return $transaction instanceof OrderTransactionEntity ? $transaction : null;
     }

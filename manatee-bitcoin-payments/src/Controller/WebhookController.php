@@ -156,7 +156,7 @@ class WebhookController extends AbstractController
     private function getTransactionSalesChannelId(string $transactionId, Context $context): ?string
     {
         $criteria = (new Criteria([$transactionId]))->addAssociation('order');
-        $transaction = $this->orderTransactionRepository->search($criteria, $context)->first();
+        $transaction = $this->orderTransactionRepository->search($criteria, $context)->getEntities()->first();
         if ($transaction === null || !method_exists($transaction, 'getOrder')) {
             return null;
         }

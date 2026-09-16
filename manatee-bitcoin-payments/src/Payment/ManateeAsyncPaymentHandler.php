@@ -179,7 +179,7 @@ class ManateeAsyncPaymentHandler extends AbstractPaymentHandler
         $criteria = (new Criteria([$transactionId]))
             ->addAssociation('order.currency')
             ->addAssociation('paymentMethod');
-        $transaction = $this->orderTransactionRepository->search($criteria, $context)->first();
+        $transaction = $this->orderTransactionRepository->search($criteria, $context)->getEntities()->first();
 
         if (!$transaction instanceof OrderTransactionEntity) {
             throw PaymentException::invalidTransaction($transactionId);

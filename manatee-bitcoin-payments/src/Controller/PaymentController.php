@@ -141,7 +141,7 @@ class PaymentController extends StorefrontController
             ->addAssociation('order.currency')
             ->addAssociation('order.stateMachineState');
 
-        $transaction = $this->orderTransactionRepository->search($criteria, $context)->first();
+        $transaction = $this->orderTransactionRepository->search($criteria, $context)->getEntities()->first();
 
         return $transaction instanceof OrderTransactionEntity ? $transaction : null;
     }

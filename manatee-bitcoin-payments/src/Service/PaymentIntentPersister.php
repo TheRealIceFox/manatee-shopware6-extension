@@ -181,7 +181,7 @@ class PaymentIntentPersister
     public function getCustomFields(string $transactionId, Context $context): array
     {
         $criteria = new Criteria([$transactionId]);
-        $transaction = $this->orderTransactionRepository->search($criteria, $context)->first();
+        $transaction = $this->orderTransactionRepository->search($criteria, $context)->getEntities()->first();
         if ($transaction === null || !method_exists($transaction, 'getCustomFields')) {
             return [];
         }

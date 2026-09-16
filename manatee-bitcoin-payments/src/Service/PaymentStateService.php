@@ -124,7 +124,7 @@ class PaymentStateService
     public function hasState(string $transactionId, array $states, Context $context): bool
     {
         $criteria = (new Criteria([$transactionId]))->addAssociation('stateMachineState');
-        $transaction = $this->orderTransactionRepository->search($criteria, $context)->first();
+        $transaction = $this->orderTransactionRepository->search($criteria, $context)->getEntities()->first();
         if ($transaction === null || !method_exists($transaction, 'getStateMachineState')) {
             return false;
         }
