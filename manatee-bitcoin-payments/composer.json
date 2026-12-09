@@ -62,6 +62,9 @@
     "cs-fix": "php-cs-fixer fix --sequential --using-cache=no"
   },
   "config": {
+    "platform": {
+      "php": "8.2.36"
+    },
     "allow-plugins": {
       "symfony/runtime": true,
       "php-http/discovery": true
