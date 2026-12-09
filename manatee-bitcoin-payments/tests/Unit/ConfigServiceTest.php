@@ -48,6 +48,20 @@ class ConfigServiceTest extends TestCase
         self::assertSame('http://127.0.0.1:8080', $service->getApiBaseUrl());
     }
 
+    public function testTestApiBaseUrlRejectsHostnamesPretendingToBeLoopback(): void
+    {
+        foreach (['127.attacker.example', '127.0.0.1.attacker.example', '127.0.0.999'] as $host) {
+            $accepted = false;
+            try {
+                ConfigService::normalizeApiBaseUrl('http://' . $host . ':8080', true);
+                $accepted = true;
+            } catch (\RuntimeException) {
+                // Only numeric loopback addresses may use local HTTP.
+            }
+            self::assertFalse($accepted, 'HTTP hostname was accepted: ' . $host);
+        }
+    }
+
     public function testTestApiBaseUrlAllowsDockerHostHttp(): void
     {
         $service = new ConfigService($this->systemConfig([

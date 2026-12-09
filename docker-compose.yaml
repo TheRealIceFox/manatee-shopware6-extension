@@ -3,10 +3,10 @@ services:
     image: dockware/dev:6.7.2.2
     container_name: manatee-shopware6
     ports:
-      - "8283:80"
-      - "2223:22"
-      - "8889:8888"
-      - "9999:9999"
+      - "127.0.0.1:8283:80"
+      - "127.0.0.1:2223:22"
+      - "127.0.0.1:8889:8888"
+      - "127.0.0.1:9999:9999"
     volumes:
       - ./manatee-bitcoin-payments:/var/www/html/custom/plugins/manatee-bitcoin-payments
     extra_hosts:

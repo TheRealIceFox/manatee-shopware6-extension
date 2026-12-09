@@ -39,6 +39,7 @@ class ApiClientTest extends TestCase
         self::assertSame('POST', $requests[0]['method']);
         self::assertSame('https://api.example.test/v1/btc/payments', $requests[0]['url']);
         self::assertSame('Authorization: Bearer api-secret', $requests[0]['options']['normalized_headers']['authorization'][0]);
+        self::assertSame(0, $requests[0]['options']['max_redirects']);
         self::assertSame('Idempotency-Key: idem-42', $requests[0]['options']['normalized_headers']['idempotency-key'][0]);
         $payload = json_decode($requests[0]['options']['body'], true, 512, JSON_THROW_ON_ERROR);
         self::assertSame('49.00', $payload['fiat_amount']);

@@ -118,6 +118,7 @@ class ApiClient
         }
 
         $options['timeout'] = 20;
+        $options['max_redirects'] = 0;
 
         try {
             $response = $this->httpClient->request($method, $baseUrl . $endpointPath, $options);

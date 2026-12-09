@@ -202,6 +202,7 @@ class ConfigService
         return $host === 'localhost'
             || $host === 'host.docker.internal'
             || $host === '::1'
-            || str_starts_with($host, '127.');
+            || (filter_var($host, FILTER_VALIDATE_IP, FILTER_FLAG_IPV4) !== false
+                && str_starts_with($host, '127.'));
     }
 }

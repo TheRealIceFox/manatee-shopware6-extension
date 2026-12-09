@@ -87,6 +87,7 @@ class PaymentController extends StorefrontController
         $response->setMaxAge(0);
         $response->headers->set('Cache-Control', 'no-store, private');
         $response->headers->set('X-Robots-Tag', 'noindex, nofollow');
+        $response->headers->set('Referrer-Policy', 'no-referrer');
 
         return $response;
     }
@@ -116,6 +117,7 @@ class PaymentController extends StorefrontController
         $response->setPrivate();
         $response->headers->set('Cache-Control', 'no-store, private');
         $response->headers->set('X-Robots-Tag', 'noindex, nofollow');
+        $response->headers->set('Referrer-Policy', 'no-referrer');
 
         return $response;
     }

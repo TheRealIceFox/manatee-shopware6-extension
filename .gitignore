@@ -1,5 +1,13 @@
 manatee-bitcoin-payments/vendor/
 manatee-bitcoin-payments/.phpunit.cache/
+.env
+.env.*
+!.env.example
+auth.json
+*.pem
+*.key
+*.p12
+*.pfx
 
 .DS_Store
 *.log
